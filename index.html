@@ -930,6 +930,46 @@ img.th.ok{opacity:1}
 .az-txt{display:flex;flex-direction:column;gap:2px}.az-txt b{font-size:15px}.az-txt span{font-size:13.5px;color:var(--muted)}
 .az-btns{display:flex;gap:8px}.az-btns .btn{flex:1;justify-content:center}
 
+/* ===== 2026-12-04 grafica v2: più premium e coerente ===== */
+/* assistente scuro, continua la parte nera in alto */
+.ask{background:linear-gradient(160deg,#1b1710,#0d0c0a 70%)!important;border:1px solid rgba(255,210,122,.35)!important;border-radius:24px!important;padding:14px!important;box-shadow:0 10px 30px rgba(0,0,0,.18)!important;color:#FFF8E6}
+.ask-row{flex-wrap:nowrap!important;gap:8px!important;align-items:center}
+.ask-row input{flex:1 1 auto!important;width:auto!important;min-width:0;background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.14)!important;color:#FFF8E6!important;border-radius:16px!important}
+.ask-row input::placeholder{color:rgba(255,248,230,.55)}
+.ask-row input:focus{border-color:#FFD27A!important;outline:none;box-shadow:0 0 0 3px rgba(255,210,122,.25)!important}
+.ask-row .mic{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.14)!important;color:#FFD27A!important;width:46px;height:46px;border-radius:14px!important}
+.ask-row .mic.on{background:#FFD27A!important;color:#111!important}
+.ask-row .btn.primary{flex:none!important;padding-inline:16px!important;border-radius:14px!important;height:46px}
+.ask-chips{margin-top:10px!important}
+.ask-chips .chipbtn{background:rgba(255,210,122,.1)!important;border:1px solid rgba(255,210,122,.3)!important;color:#FFE9B8!important;font-size:13.5px!important;padding:7px 12px!important}
+.ask-ans{color:#FFF8E6}.ask-ans .btn:not(.primary){background:rgba(255,255,255,.08);color:#FFF8E6;border-color:rgba(255,255,255,.2)}
+/* titoli di pagina più forti */
+.section-head h2{font-weight:800!important;font-size:26px!important;letter-spacing:-.01em!important}
+/* schede: oro su nero per la scheda attiva */
+.subtabs{background:rgba(0,0,0,.05)!important;border:0!important;border-radius:16px!important;padding:4px!important}
+.subtab{border-radius:12px!important;font-weight:600!important;color:var(--muted)!important}
+.subtab[aria-selected="true"]{background:#111!important;color:#FFD27A!important;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+/* riquadri numeri: puliti, il primo in evidenza */
+.kpi::after{display:none!important}
+.kpi{border:0!important;border-radius:20px!important;box-shadow:0 1px 2px rgba(20,16,8,.05),0 8px 22px rgba(20,16,8,.06)!important}
+.kpis>.kpi:first-child{background:linear-gradient(150deg,#1b1710,#0d0c0a)!important;color:#FFF8E6}
+.kpis>.kpi:first-child .lbl,.kpis>.kpi:first-child .kpi-sub{color:rgba(255,248,230,.65)!important}
+.kpis>.kpi:first-child .val{color:#FFD27A!important}
+/* card coerenti */
+.row,.toolbar,.vcard,.trip,.empty,.sc-month .rows,.month .rows>article{border-color:transparent!important}
+.row,.toolbar,.vcard,.trip,.empty{border-radius:22px!important;box-shadow:0 1px 2px rgba(20,16,8,.05),0 8px 24px rgba(20,16,8,.06)!important}
+.empty{border:0!important;background:var(--surface)!important}
+/* calendario: oggi in oro */
+.cal-d.today{background:#FFD27A!important;box-shadow:none!important;color:#111!important;font-weight:700}
+/* barra in basso: etichette che entrano */
+.tab{font-size:10.5px!important}
+.tab[aria-selected="true"]{background:#111!important;color:#FFD27A!important}
+/* avvisi brevi, non coprono troppo */
+.toast{font-size:14px!important;padding:10px 14px!important;border-radius:14px!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .subtabs{background:rgba(255,255,255,.06)!important}:root:not([data-theme="light"]) .subtab[aria-selected="true"]{background:#FFD27A!important;color:#111!important}}
+.ask-row .btn.ask-go{width:46px;padding:0!important;justify-content:center}
+.ask-chips{margin-left:-14px!important;margin-right:-14px!important;padding:0 14px 2px!important;scroll-padding-left:14px}
+
 </style>
 
 <header class="hero">
@@ -1967,23 +2007,25 @@ function askNow(){
   catch(e){ console.error(e); state.ask.err="Non sono riuscito a capire. Prova a dirlo in un altro modo."; }
   state.ask.busy=false; render(); if(!state.ask.plan) asSpeak(state.ask.a); else asSpeak("Controlla e conferma.");
 }
-const ASK_CHIPS2=["Crea viaggio Milano dal 3 al 5 dicembre, aggiungi tappa Potenza-Milano A/R","Aggiungi spesa 25 € pranzo a Milano ieri con carta aziendale","Fammi la nota spese di novembre","Quanto devo farmi rimborsare quest’anno?","Confronta novembre con ottobre","Quanto ho speso quest’anno?"];
+const ASK_CHIPS2=[["✈ Viaggio Milano 3–5 dic","Crea viaggio Milano dal 3 al 5 dicembre, aggiungi tappa Potenza-Milano A/R"],["🍝 Pranzo 25 € aziendale","Aggiungi spesa 25 € pranzo a Milano ieri con carta aziendale"],["📄 Nota spese novembre","Fammi la nota spese di novembre"],["💶 Rimborso quest’anno","Quanto devo farmi rimborsare quest’anno?"],["📊 Novembre vs ottobre","Confronta novembre con ottobre"]];
 function askCard(){
   const a=state.ask;
   const mic='<button type="button" class="mic'+(micOn?' on':'')+'" data-action="ask-mic" aria-label="'+(micOn?'Ferma la dettatura':'Parla')+'"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>';
   const voce='<button type="button" class="mic voce'+(asVoceOn()?' on':'')+'" data-action="ask-voce" aria-pressed="'+asVoceOn()+'" aria-label="Leggi le risposte ad alta voce"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/>'+(asVoceOn()?'<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>':'<path d="M16 9l5 6M21 9l-5 6"/>')+'</svg></button>';
-  return '<div class="ask"><div class="ask-row"><label class="sr" for="askQ">Chiedi o dai un comando</label><input id="askQ" type="text" placeholder="Chiedi o di’ cosa fare…" value="'+esc(a.q)+'" autocomplete="off" enterkeyhint="send">'+mic+voce+
-   '<button type="button" class="btn primary" data-action="ask-go">Vai</button></div>'+
+  return '<div class="ask"><div class="ask-row"><label class="sr" for="askQ">Chiedi o dai un comando</label><input id="askQ" type="text" placeholder="Chiedi o parla…" value="'+esc(a.q)+'" autocomplete="off" enterkeyhint="send">'+mic+
+   '<button type="button" class="btn primary ask-go" data-action="ask-go" aria-label="Vai"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>'+
    (a.a||a.err?'<div class="ask-ans" id="askA" aria-live="polite">'+(a.err?'<span style="color:var(--danger)">'+esc(a.err)+'</span>':fmtAnswer(a.a))+
      (a.plan?'<div class="ask-plan"><button class="btn primary" type="button" data-action="ask-ok">Conferma</button><button class="btn" type="button" data-action="ask-clear">Annulla</button></div>':(a.a?'<div><button class="btn sm" type="button" data-action="ask-clear">Nuova domanda</button></div>':''))+'</div>'
-   :'<div class="ask-chips">'+ASK_CHIPS2.map(q=>'<button type="button" class="chipbtn" data-action="ask-chip" data-q="'+esc(q)+'">'+esc(q)+'</button>').join("")+'</div>')+'</div>';
+   :'<div class="ask-chips">'+ASK_CHIPS2.map(q=>'<button type="button" class="chipbtn" data-action="ask-chip" data-q="'+esc(q[1])+'">'+esc(q[0])+'</button>').join("")+'</div>')+'</div>';
 }
+function micKo(){ try{ return navigator.standalone===true||localStorage.getItem("mk-mic-ko")==="1"; }catch(_){ return false; } }
+function micKeyboard(el){ if(!el) return; el.placeholder="Tocca 🎤 sulla tastiera e parla"; el.focus(); }
 function toggleMic(){
   const d=caps.dictation;
-  if(!d){ const el=document.getElementById("askQ"); if(el) el.focus(); toast("Tocca il microfono della tastiera e parla"); return; }
+  if(!d||micKo()){ micKeyboard(document.getElementById("askQ")); return; }
   if(micOn){ d.stop().catch(()=>{}); return; }
   micBase=""; state.ask.q=""; const el=document.getElementById("askQ"); if(el) el.value="";
-  d.start().catch(()=>{ micOn=false; const b=document.querySelector(".mic"); if(b) b.classList.remove("on"); if(el) el.focus(); toast("Il microfono dell’app non è disponibile: usa quello della tastiera"); });
+  d.start().catch(()=>{ micOn=false; const b=document.querySelector(".mic"); if(b) b.classList.remove("on"); try{ localStorage.setItem("mk-mic-ko","1"); }catch(_){} micKeyboard(el); });
   micOn=true; const b=document.querySelector(".mic"); if(b) b.classList.add("on");
 }
 function askAction(a,b){
