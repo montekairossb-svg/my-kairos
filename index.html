@@ -865,6 +865,9 @@ dialog h2,dialog .dlg-head h2{font-weight:600!important;letter-spacing:0!importa
   .section-head h2{font-size:23px!important}
   .exp .meta,.exp small{font-size:13px}
 }
+img.th{opacity:0;transition:opacity .25s}
+img.th.ok{opacity:1}
+.sc .ph img,.rc .ph img,.exp .thumb img{width:100%;height:100%;object-fit:cover}
 
 </style>
 
@@ -1051,7 +1054,9 @@ function allSpese(){
   const legacy = state.storico.map(h=>({ id:"st-"+h.id, legacy:true, data:h.data, importo:+h.costo||0, negozio:(TYPES[h.tipo]||TYPES.altro).label+(h.titolo?": "+h.titolo:""), categoria:"veicoli", veicoloId:h.veicoloId, note:h.note||"", esempio:h.esempio }));
   return state.spese.concat(legacy);
 }
-const speseReali = () => allSpese().filter(s=>!s.esempio);
+let _srA=null,_srB=null,_srV=[]; const speseReali = () => { if(_srA===state.spese&&_srB===state.storico) return _srV; _srA=state.spese; _srB=state.storico; return _srV=allSpese().filter(s=>!s.esempio); };
+const PIX='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+function thumbImg(id){ const u=KairosLocal.thumbUrl(id); return '<img alt="" decoding="async" data-fid="'+esc(id)+'" class="th'+(u?' ok':'')+'" src="'+(u||PIX)+'">'; }
 function monthKey(d){ return String(d||"").slice(0,7); }
 function curMonth(){ return todayStr().slice(0,7); }
 function periodRange(){
@@ -1265,7 +1270,7 @@ function viewRiepilogo(){
   return html;
 }
 function rcCard(s){
-  return '<button type="button" class="rc" data-action="open-expense" data-id="'+esc(s.id)+'"><div class="ph">'+(s.fotoId?'<img loading="lazy" alt="" src="'+esc(assetUrl(s.fotoId))+'">':RECEIPT_ICON)+'</div><div class="cap"><b class="num">'+esc(eur(s.importo))+'</b><span>'+esc(s.negozio||catLabel(s.categoria))+'</span></div></button>';
+  return '<button type="button" class="rc" data-action="open-expense" data-id="'+esc(s.id)+'"><div class="ph">'+(s.fotoId?''+thumbImg(s.fotoId)+'':RECEIPT_ICON)+'</div><div class="cap"><b class="num">'+esc(eur(s.importo))+'</b><span>'+esc(s.negozio||catLabel(s.categoria))+'</span></div></button>';
 }
 
 /* ---------- SCONTRINI e VIAGGI (2026-12-04) ---------- */
@@ -1277,11 +1282,12 @@ function viewScontrini(){
   let html=movSubTabs()+'<div class="section-head"><div><h2>Scontrini</h2></div><div class="acts"><button class="btn primary" type="button" data-action="scan">'+'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scatta</button></div></div>';
   if(!all.length) return html+'<div class="empty"><div>'+RECEIPT_ICON+'</div><h3>Nessuno scontrino</h3><p>Le foto degli scontrini compaiono qui. Toccane uno per vedere i dati letti.</p><button class="btn primary" type="button" data-action="scan">Fotografa uno scontrino</button></div>';
   html+='<div class="sc-top"><label for="scQ" class="sr">Cerca</label><input type="search" id="scQ" placeholder="Cerca negozio, città…" value="'+esc(state.scQ||"")+'"><span class="sc-n">'+list.length+' · '+esc(eur(sum(list,s=>s.importo)))+'</span></div>';
-  const groups={}; list.forEach(s=>{ const k=String(s.data||"").slice(0,7)||"senza data"; (groups[k]=groups[k]||[]).push(s); });
+  const shown=list.slice(0,state.scMax||60); const groups={}; shown.forEach(s=>{ const k=String(s.data||"").slice(0,7)||"senza data"; (groups[k]=groups[k]||[]).push(s); });
   Object.keys(groups).forEach(k=>{ const g=groups[k]; const [yy,mm]=k.split("-");
     html+='<div class="sc-month"><h3>'+(mm?esc(MESI_L[+mm-1]+" "+yy):"Senza data")+' <small>'+g.length+' · '+esc(eur(sum(g,s=>s.importo)))+'</small></h3><div class="sc-grid">'+g.map(s=>
-      '<button type="button" class="sc" data-action="open-expense" data-id="'+esc(s.id)+'"><div class="ph">'+(s.fotoId?'<img loading="lazy" alt="" src="'+esc(assetUrl(s.fotoId))+'">':RECEIPT_ICON)+(s.stato==="da_verificare"?'<span class="sc-warn">da controllare</span>':'')+'</div><div class="cap"><b class="num">'+esc(eur(s.importo))+'</b><span>'+esc(s.negozio||catLabel(s.categoria))+'</span><small>'+esc(fmtDate(s.data))+(s.citta?' · '+esc(s.citta):'')+'</small></div></button>').join("")+'</div></div>'; });
+      '<button type="button" class="sc" data-action="open-expense" data-id="'+esc(s.id)+'"><div class="ph">'+(s.fotoId?''+thumbImg(s.fotoId)+'':RECEIPT_ICON)+(s.stato==="da_verificare"?'<span class="sc-warn">da controllare</span>':'')+'</div><div class="cap"><b class="num">'+esc(eur(s.importo))+'</b><span>'+esc(s.negozio||catLabel(s.categoria))+'</span><small>'+esc(fmtDate(s.data))+(s.citta?' · '+esc(s.citta):'')+'</small></div></button>').join("")+'</div></div>'; });
   if(!list.length) html+='<p class="hint">Nessuno scontrino trovato.</p>';
+  if(list.length>shown.length) html+='<div style="text-align:center;margin:8px 0 18px"><button class="btn" type="button" data-action="sc-more">Mostra altri '+Math.min(60,list.length-shown.length)+' di '+(list.length-shown.length)+'</button></div>';
   return html;
 }
 function numKm(v){ const x=parseFloat(String(v==null?"":v).replace(/[€\s]/g,"").replace(",",".")); return isFinite(x)&&x>0?Math.round(x*10000)/10000:0; }
@@ -1465,6 +1471,7 @@ function tripAction(a,b){
   if(a==="trip-new"){ openTrip(null,b.dataset.d); return true; }
   if(a==="trip-edit"){ if(t) openTrip(t.id); return true; }
   if(a==="trip-prof"){ openProfilo(); return true; }
+  if(a==="sc-more"){ state.scMax=(state.scMax||60)+60; render(); return true; }
   if(a==="vy"){ state.vy=b.dataset.v; state.vyMese=""; const ty=state.viaggi.filter(x=>String(x.dal).slice(0,4)===b.dataset.v).sort((x,y)=>String(y.dal).localeCompare(String(x.dal))); state.vm=ty.length?String(ty[0].dal).slice(0,7):(b.dataset.v===String(new Date().getFullYear())?curMonth():b.dataset.v+"-12"); render(); return true; }
   if(a==="trip-pdf-per"){ const vy=String(state.vy||new Date().getFullYear()), m=(document.getElementById("vyMese")||{}).value||""; state.vyMese=m; const ts=state.viaggi.filter(x=>String(x.dal).slice(0,4)===vy&&(!m||String(x.dal).slice(5,7)===m)); if(!ts.length){ toast("Nessun viaggio nel periodo"); return true; } exportNota(b,ts,m?MESI_L[+m-1]+" "+vy:"Anno "+vy); return true; }
   if(a==="vm"){ const [y,m]=(state.vm||curMonth()).split("-").map(Number); const dt=new Date(y,m-1+(+b.dataset.v),1); state.vm=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"); state.vy=String(dt.getFullYear()); render(); return true; }
@@ -1986,7 +1993,7 @@ function renderSpeseResults(){
 }
 function expRow(s){
   const flags=(s.stato==="da_verificare"?'<span class="tag-warn">da verificare</span>':'')+(s.doppione?'<span class="tag-warn">possibile doppione</span>':'');
-  return '<button type="button" class="exp" data-action="open-expense" data-id="'+esc(s.id)+'"><div class="thumb" style="--tc:'+cColor(s.categoria)+'">'+(s.fotoId?'<img loading="lazy" alt="" src="'+esc(assetUrl(s.fotoId))+'">':RECEIPT_ICON)+'<span class="cdot"></span></div>'+
+  return '<button type="button" class="exp" data-action="open-expense" data-id="'+esc(s.id)+'"><div class="thumb" style="--tc:'+cColor(s.categoria)+'">'+(s.fotoId?''+thumbImg(s.fotoId)+'':RECEIPT_ICON)+'<span class="cdot"></span></div>'+
    '<div style="min-width:0"><div class="t1">'+esc(s.negozio||catLabel(s.categoria))+'</div><div class="t2"><span>'+esc(catLabel(s.categoria))+'</span>'+(placeLine(s)?'<span>· '+esc(placeLine(s))+'</span>':'')+(s.ora?'<span>· '+esc(s.ora)+'</span>':'')+flags+'</div></div>'+
    '<div class="amt num">'+esc(eur2(s.importo))+(s.pagamento&&PAGAMENTI[s.pagamento]?'<small>'+esc(PAGAMENTI[s.pagamento])+'</small>':'')+'</div></button>';
 }

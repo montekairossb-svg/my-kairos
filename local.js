@@ -60,7 +60,20 @@ const assets={
   delete: async(id)=>{ await tx(["blobs"],"readwrite",t=>t.objectStore("blobs").put({id,blob:null,upd:now(),del:true,dirty:1})); const u=urls.get(id); if(u){ URL.revokeObjectURL(u); urls.delete(id); } },
   get: blobGet
 };
-async function preloadUrls(){ try{ const rows=await tx(["blobs"],"readonly",t=>req(t.objectStore("blobs").getAll())); rows.forEach(r=>{ if(r.blob&&!r.del&&!urls.has(r.id)) urls.set(r.id,URL.createObjectURL(r.blob)); }); }catch(_){} }
+/* miniature leggere per le liste: generate una volta, salvate sul dispositivo (non sincronizzate) */
+const thumbs=new Map(), tq=[]; let tBusy=false;
+async function mkThumb(blob){ const bmp=await createImageBitmap(blob); const k=Math.min(1,360/Math.max(bmp.width,bmp.height)); const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(bmp.width*k)); c.height=Math.max(1,Math.round(bmp.height*k)); c.getContext("2d").drawImage(bmp,0,0,c.width,c.height); try{ bmp.close(); }catch(_){} return await new Promise(r=>c.toBlob(r,"image/jpeg",0.72)); }
+function thumbUrl(id){ const u=thumbs.get(id); if(!u&&id) needThumb(id); return u||""; }
+function needThumb(id){ if(thumbs.has(id)||tq.includes(id)) return; tq.push(id); pump(); }
+async function pump(){ if(tBusy) return; tBusy=true;
+  while(tq.length){ const id=tq.shift();
+    try{ const r=await tx(["meta"],"readonly",t=>req(t.objectStore("meta").get("th:"+id))); let blob=r&&r.v;
+      if(!blob){ const b=await tx(["blobs"],"readonly",t=>req(t.objectStore("blobs").get(id))); if(b&&b.blob&&!b.del){ blob=await mkThumb(b.blob); if(blob) await tx(["meta"],"readwrite",t=>t.objectStore("meta").put({k:"th:"+id,v:blob})); } }
+      if(blob){ const u=URL.createObjectURL(blob); thumbs.set(id,u); document.querySelectorAll('img[data-fid="'+id+'"]').forEach(i=>{ i.src=u; i.classList.add("ok"); }); }
+    }catch(_){}
+    await new Promise(r=>setTimeout(r,0)); }
+  tBusy=false; }
+async function preloadUrls(force){ if(!force && navigator.serviceWorker && navigator.serviceWorker.controller) return; try{ const rows=await tx(["blobs"],"readonly",t=>req(t.objectStore("blobs").getAll())); rows.forEach(r=>{ if(r.blob&&!r.del&&!urls.has(r.id)) urls.set(r.id,URL.createObjectURL(r.blob)); }); }catch(_){} }
 function assetUrl(id){ return urls.get(id) || ("./_blob/"+encodeURIComponent(id)); }
 
 /* ---------- backup su file ---------- */
@@ -131,7 +144,7 @@ const caps={
   dictation: makeDictation(),
   sample: null
 };
-window.KairosLocal={ db, assets, assetUrl, preloadUrls, exportAll, importAll, saveFile, notification, setBadge, caps,
+window.KairosLocal={ db, assets, assetUrl, thumbUrl, preloadUrls, exportAll, importAll, saveFile, notification, setBadge, caps,
   onChange:h=>{ changeHooks.add(h); return ()=>changeHooks.delete(h); },
   _tx:tx, _req:req, _putDoc:putDoc, _emit:emit, _open:open,
   persist: async()=>{ try{ return navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; }catch(_){ return false; } },
