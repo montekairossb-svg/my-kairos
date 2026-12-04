@@ -926,6 +926,9 @@ img.th.ok{opacity:1}
 .qk-acts .btn{justify-content:center;padding:14px 8px}
 @media (prefers-color-scheme:dark){.qk-nota.si{color:#7BF0C0}.qk-nota.no{color:#FFD27A}}
 .qk-chips{flex-wrap:nowrap}.qk-chips .chipbtn{flex:1 1 0;min-width:0;padding:8px 6px!important;font-size:14px!important}
+.az-bar{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:10px;padding:12px;border-radius:16px;background:rgba(255,210,122,.18);border:1px solid rgba(255,210,122,.5)}
+.az-txt{display:flex;flex-direction:column;gap:2px}.az-txt b{font-size:15px}.az-txt span{font-size:13.5px;color:var(--muted)}
+.az-btns{display:flex;gap:8px}.az-btns .btn{flex:1;justify-content:center}
 
 </style>
 
@@ -2029,7 +2032,7 @@ function viewSpese(){
     '</div>'+
     '<div class="tb-row tb-x"><span class="tb-lab">Categoria</span><div class="scroller">'+C("","Tutte")+Object.keys(CATS).map(k=>C(k,CATS[k])).join("")+'</div></div>'+
     '<div class="tb-row"><span class="tb-lab">Cerca</span><label for="sfQ" class="sr">Cerca</label><input type="search" id="sfQ" placeholder="Negozio, prodotto, nota…" value="'+esc(sf.q)+'"><button class="btn sm tb-more" type="button" onclick="var t=this.closest(`.toolbar`);t.classList.toggle(`open`);window.__tbOpen=t.classList.contains(`open`)">Filtri</button>'+((sf.citta||sf.prov||sf.centro||sf.cat||sf.q||sf.paese)?'<button class="btn sm" type="button" data-action="sf-reset">Azzera filtri</button>':'')+'</div>'+
-    '<div class="exportbar"><span class="note" id="expNote"></span><span style="display:flex;gap:8px;flex-wrap:wrap" id="expBtns"><button class="btn sm" type="button" data-action="export-xlsx">Excel</button><button class="btn sm" type="button" data-action="export-pdf">PDF</button><button class="btn sm primary" type="button" data-action="export-pdf-foto">PDF con scontrini</button></span></div>'+
+    '<div class="exportbar"><span class="note" id="expNote"></span><span style="display:flex;gap:8px;flex-wrap:wrap" id="expBtns"><button class="btn sm" type="button" data-action="export-xlsx">Excel</button><button class="btn sm" type="button" data-action="export-pdf">PDF</button><button class="btn sm primary" type="button" data-action="export-pdf-foto">PDF con scontrini</button></span></div>'+azBar()+
   '</div><div id="spResults"></div>';
   return html;
 }
@@ -2535,8 +2538,10 @@ async function saveFile(filename, data){
   try{ await caps.downloads.save({filename, data}); toast("File pronto: "+filename); }
   catch(e){ if(e&&e.code==="declined") return; toast(e&&e.code==="rate_limited"?"Aspetta un attimo e riprova":"Esportazione non riuscita"); }
 }
-async function exportXlsx(btn){
-  const list=filteredSpese(); if(!list.length){ toast("Nessuna spesa da esportare"); return; }
+function azSpese(){ return filteredSpese().filter(s=>s.pagamento==="aziendale"); }
+function azBar(){ const l=azSpese(); return '<div class="exportbar az-bar"><div class="az-txt"><b>Per il commercialista</b><span>'+(l.length?l.length+' con carta aziendale · '+esc(eur(sum(l,s=>s.importo))):'Nessuna spesa con carta aziendale in questo periodo')+'</span></div>'+(l.length?'<span class="az-btns"><button class="btn sm" type="button" data-action="export-az-xlsx">Excel</button><button class="btn sm primary" type="button" data-action="export-az-pdf">PDF con scontrini</button></span>':'')+'</div>'; }
+async function exportXlsx(btn, list0, fname0){
+  const list=list0||filteredSpese(); if(!list.length){ toast("Nessuna spesa da esportare"); return; }
   btn.disabled=true; const old=btn.textContent; btn.textContent="Preparo…";
   try{
     await loadScript("xlsx"); const X=window.XLSX;
@@ -2554,7 +2559,7 @@ async function exportXlsx(btn){
     const ws4=X.utils.aoa_to_sheet([["My Kairos · esportazione spese"],["Filtri",filterSummary()],["Totale €",Math.round(sum(list,s=>s.importo)*100)/100],["Numero spese",list.length],["Esportato il",new Date().toLocaleString("it-IT")]]);
     X.utils.book_append_sheet(wb, ws4, "Info");
     const out=X.write(wb,{type:"array",bookType:"xlsx"});
-    await saveFile(fileStamp()+".xlsx", new Blob([out]));
+    await saveFile((fname0||fileStamp())+".xlsx", new Blob([out]));
   }catch(e){ toast("Non riesco a preparare il file Excel"); }
   finally{ btn.disabled=false; btn.textContent=old; }
 }
@@ -2670,6 +2675,8 @@ document.addEventListener("click", e=>{
   else if(a==="add-deadline") openDeadline(null, b.dataset.vid);
   else if(a==="edit-deadline") openDeadline(b.dataset.id);
   else if(a==="done") openDone(b.dataset.id);
+  else if(a==="export-az-xlsx") exportXlsx(b, azSpese(), "commercialista_"+fileStamp());
+  else if(a==="export-az-pdf") exportPdf(b,true,azSpese(),"Spese carta aziendale",filterSummary()+" · solo pagate con carta aziendale","commercialista_"+fileStamp());
   else if(a==="export-xlsx") exportXlsx(b);
   else if(a==="export-pdf") exportPdf(b,false);
   else if(a==="export-pdf-foto") exportPdf(b,true);
