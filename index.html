@@ -616,6 +616,96 @@ dialog{max-width:calc(100vw - 16px)!important;overflow-x:hidden}
   main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
   body:has(.ask) .fab{display:none}
 }
+/* ===== iPhone: riorganizzazione 2026-12-04 (meno testi, tasti in griglia, niente sovrapposizioni) ===== */
+@media (max-width:560px){
+  /* testata: logo + fotocamera + impostazioni su una riga; in Home tre tasti uguali sotto */
+  .hero .wrap{padding-block:12px 16px!important}
+  .hero.compact .wrap{padding-bottom:12px!important}
+  .topbar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;align-items:center}
+  .topbar .actions{display:contents!important}
+  .topbar .brand{grid-column:1/3;grid-row:1;min-width:0;gap:8px}
+  .topbar .brand .logo svg{width:38px;height:33px}
+  .wordmark{font-size:20px!important}
+  .sig{font-size:10.5px!important;margin-top:4px!important;white-space:nowrap}
+  .sig b{font-size:8.5px!important;letter-spacing:.24em!important}
+  .topbar [data-action="settings"]{grid-column:3;grid-row:1;justify-self:end;width:40px;height:40px}
+  .topbar [data-action="install"]{grid-column:1/-1;grid-row:3}
+  .topbar .actions .btn[data-action="scan"],.topbar .actions .btn[data-action="add-income"],.topbar .actions .btn[data-action="add-deadline"]{grid-row:2;height:44px;padding:0 6px!important;font-size:13.5px!important;justify-content:center;gap:6px;white-space:nowrap;min-width:0;display:inline-flex;align-items:center}
+  .topbar [data-action="scan"]{grid-column:1}
+  .topbar [data-action="add-income"]{grid-column:2}
+  .topbar [data-action="add-deadline"]{grid-column:3}
+  /* pagine interne: solo fotocamera tonda accanto a ⚙ */
+  .hero.compact .topbar{grid-template-columns:minmax(0,1fr) auto auto}
+  .hero.compact .topbar .brand{grid-column:1}
+  .hero.compact .topbar [data-action="add-income"],.hero.compact .topbar [data-action="add-deadline"]{display:none!important}
+  .hero.compact .topbar [data-action="scan"]{grid-column:2;grid-row:1;width:40px;height:40px!important;padding:0!important;font-size:0!important;gap:0;border-radius:50%}
+  .hero.compact .topbar [data-action="scan"] svg{width:19px;height:19px}
+  .hero.compact .topbar [data-action="settings"]{grid-column:3}
+  /* niente fotocamera fluttuante: copriva le schede */
+  .fab{display:none!important}
+  main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+  .sig-foot{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}
+  /* avvisi: barra sopra il menu, mai tonda */
+  .toast{left:12px!important;right:12px!important;max-width:none!important;transform:translateY(12px)!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;border-radius:14px!important;padding:11px 14px!important;font-size:14px!important;line-height:1.3;text-align:center;font-weight:500!important}
+  .toast.show{transform:none!important}
+  /* menu in basso: etichette su una riga */
+  .tabs-bar .tab{letter-spacing:.02em!important;font-size:9px!important;padding:6px 0!important;border-radius:12px;white-space:nowrap}
+  .tabs-bar .tab svg{width:21px;height:21px}
+  /* meno testi */
+  main .section-head p,main .panel > p.hint:not([style]){display:none}
+  .subtabs + .section-head h2{display:none}
+  .section-head{margin-bottom:10px!important;gap:8px!important}
+  .section-head h2{font-size:24px!important}
+  .section-head .acts{width:100%;flex-wrap:nowrap;align-items:center}
+  .section-head .acts > .btn{white-space:nowrap}
+  .section-head .acts .monthnav{flex:1;min-width:0}
+  .subtabs{display:flex!important;width:100%;margin-bottom:12px!important}
+  .subtabs .subtab{flex:1;justify-content:center;text-align:center}
+  /* schede numeri compatte */
+  .kpis{gap:8px!important}
+  .kpi{padding:10px 12px!important}
+  .kpi .lbl{letter-spacing:.05em!important;font-size:10px!important;line-height:1.25}
+  .kpi .val{font-size:20px!important}
+  .kpi-sub{font-size:11.5px!important;line-height:1.25}
+  .light .lbl{letter-spacing:.05em!important;font-size:10px!important;line-height:1.25}
+  .light .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px!important}
+  .lights{gap:8px!important}
+  /* cruscotto più basso */
+  .gauge{max-width:200px!important;margin-inline:auto}
+  .next-info{margin-top:4px!important}
+  .ask-chips .chipbtn:nth-child(n+4){display:none}
+}
+.tb-more{display:none}
+@media (max-width:560px){
+  .topbar .actions .btn[data-action="scan"],.topbar .actions .btn[data-action="add-income"],.topbar .actions .btn[data-action="add-deadline"]{font-size:13px!important;gap:4px!important;padding:0 4px!important}
+  .topbar .actions .btn[data-action="scan"] svg{width:15px;height:15px}
+  .hero.compact .sig{display:none}
+  .light .sub{display:none}
+  .gauge .unit{letter-spacing:.18em!important}
+  .tabs-bar .tab{text-transform:none!important;font-size:10.5px!important;letter-spacing:0!important}
+  .section-head .acts{width:auto}
+  .section-head .acts:has(.monthnav){width:100%}
+  .subtabs + .section-head .acts{width:100%;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .subtabs + .section-head .acts .btn{padding-inline:4px;justify-content:center;font-size:13px}
+  .subtabs + .section-head .acts:has(.monthnav){display:flex!important}
+  .filters{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
+  .filters::-webkit-scrollbar{display:none}
+  .toolbar{padding:12px!important;gap:10px!important}
+  .toolbar:not(.open) .tb-x{display:none}
+  .tb-more{display:inline-flex}
+  .toolbar.open .tb-more{background:var(--ink);color:var(--bg)}
+  .tb-lab{min-width:0!important}
+  .tb-row input[type=search]{flex:1 1 0;min-width:0}
+  .budrow{grid-template-columns:minmax(0,1fr) 84px!important}
+  .budrow b,.budrow strong{font-size:14px}
+}
+@media (max-width:560px){
+  .hero.compact .topbar .actions .btn[data-action="scan"]{width:40px;height:40px!important;padding:0!important;font-size:0!important;gap:0!important;border-radius:50%}
+  .hero.compact .topbar .actions .btn[data-action="scan"] svg{width:19px;height:19px}
+  .saldo-bar .row1 > span:last-child{display:none}
+  .exportbar{flex-direction:column;align-items:flex-start!important;gap:8px!important}
+  .exportbar #expBtns{flex-wrap:nowrap!important}
+}
 
 </style>
 
@@ -1149,7 +1239,7 @@ function viewBudget(){
   const rows=Object.keys(CATS).map(k=>({k, b:budgetOf(k), s:spentIn(m,k)}));
   const totB=sum(rows,r=>r.b), totS=sum(rows.filter(r=>r.b),r=>r.s), totAll=sum(rows,r=>r.s);
   let html=subTabs("analisi",[["budget","Budget"],["fisco","Dichiarazione"]])+
-   '<div class="section-head"><div><h2>Budget</h2><p>Un tetto di spesa al mese per ogni categoria. Quando arrivi all’80% te lo segnalo in Home, sul Mac e mentre carichi gli scontrini.</p></div><div class="acts"><div class="monthnav"><button class="btn sm" type="button" data-action="bm" data-v="-1" aria-label="Mese precedente">‹</button><b>'+esc(MESI_L[mm-1]+" "+y)+'</b><button class="btn sm" type="button" data-action="bm" data-v="1" aria-label="Mese successivo">›</button></div><button class="btn" type="button" data-action="budget-suggest">Suggerisci budget</button></div></div>';
+   '<div class="section-head"><div><h2>Budget</h2><p>Un tetto di spesa al mese per ogni categoria. Quando arrivi all’80% te lo segnalo in Home, sul Mac e mentre carichi gli scontrini.</p></div><div class="acts"><div class="monthnav"><button class="btn sm" type="button" data-action="bm" data-v="-1" aria-label="Mese precedente">‹</button><b>'+esc(MESI_L[mm-1]+" "+y)+'</b><button class="btn sm" type="button" data-action="bm" data-v="1" aria-label="Mese successivo">›</button></div><button class="btn" type="button" data-action="budget-suggest">Suggerisci</button></div></div>';
   html+='<div class="kpis"><div class="kpi"><div class="lbl">Budget del mese</div><div class="val num">'+esc(eur(totB))+'</div></div><div class="kpi"><div class="lbl">Speso nelle categorie</div><div class="val num">'+esc(eur(totS))+'</div><div class="kpi-sub">'+(totB?Math.round(100*totS/totB)+'% del budget':'imposta un budget')+'</div></div><div class="kpi"><div class="lbl">Ancora disponibile</div><div class="val num" style="color:'+(totB-totS>=0?'var(--in)':'var(--danger)')+'">'+esc(eur(totB-totS))+'</div></div><div class="kpi"><div class="lbl">Totale speso</div><div class="val num">'+esc(eur(totAll))+'</div><div class="kpi-sub">'+(isCur?'giorno '+dayNow+' di '+daysIn:'mese chiuso')+'</div></div></div>';
   html+='<div class="panel"><div class="budlist">'+rows.map(r=>{
     const pct=r.b?100*r.s/r.b:0, cls=!r.b?'':pct>=100?'over':pct>=80?'warn':'ok';
@@ -1263,20 +1353,20 @@ function viewSpese(){
   const C=(k,l)=>'<button class="chipbtn" type="button" data-action="sf-cat" data-v="'+k+'" aria-pressed="'+(sf.cat===k)+'">'+(k?'<i style="--tc:'+cColor(k)+'"></i>':'')+esc(l)+'</button>';
   let html=subTabs("movimenti",[["spese","Spese"],["entrate","Entrate"]])+'<div class="section-head"><div><h2>Spese</h2><p>Fotografa lo scontrino: leggo da solo importo, data, negozio e indirizzo, creo la spesa e ci allego la foto. Filtra per periodo o luogo ed esporta.</p></div>'+
    '<div class="acts"><button class="btn" type="button" data-action="pick">Carica foto</button><button class="btn" type="button" data-action="add-expense">+ A mano</button><button class="btn primary" type="button" data-action="cam"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scatta</button></div></div>';
-  html+='<div class="toolbar">'+
+  html+='<div class="toolbar'+((window.__tbOpen||sf.citta||sf.prov||sf.centro||sf.cat||sf.paese)?' open':'')+'">'+
     '<div class="tb-row"><span class="tb-lab">Periodo</span><div class="scroller">'+P("mese","Questo mese")+P("scorso","Mese scorso")+P("3mesi","Ultimi 3 mesi")+P("anno","Quest’anno")+P("annoscorso","Anno scorso")+P("meseX","Mese…")+P("annoX","Anno…")+P("tutto","Tutto")+P("custom","Dal… al…")+'</div></div>'+
     (sf.periodo==="meseX"?'<div class="tb-row"><span class="tb-lab"></span><label for="sfMese" class="sr">Mese</label><input type="month" id="sfMese" value="'+esc(sf.mese||curMonth())+'"></div>':'')+
     (sf.periodo==="annoX"?'<div class="tb-row"><span class="tb-lab"></span><label for="sfAnno" class="sr">Anno</label><select id="sfAnno">'+[...new Set([new Date().getFullYear()].concat(speseReali().map(x=>+String(x.data).slice(0,4)).filter(Boolean)))].sort((a,b)=>b-a).map(yy=>'<option'+(String(yy)===String(sf.anno||new Date().getFullYear())?' selected':'')+'>'+yy+'</option>').join("")+'</select></div>':'')+
     (sf.periodo==="custom"?'<div class="tb-row"><span class="tb-lab"></span><label for="sfDa" class="sr">Dal</label><input type="date" id="sfDa" value="'+esc(sf.da)+'"><span style="color:var(--muted)">→</span><label for="sfA" class="sr">Al</label><input type="date" id="sfA" value="'+esc(sf.a)+'"></div>':'')+
-    '<div class="tb-row"><span class="tb-lab">Nazione</span><label for="sfPaese" class="sr">Nazione</label><select id="sfPaese"><option value="">Tutte le nazioni</option>'+[...new Map(speseReali().map(x=>[norm(x.paese||"Italia"),x.paese||"Italia"])).entries()].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,l])=>'<option value="'+esc(k)+'"'+(sf.paese===k?' selected':'')+'>'+esc(l)+'</option>').join("")+'</select></div>'+
-    '<div class="tb-row"><span class="tb-lab">Luogo</span>'+
+    '<div class="tb-row tb-x"><span class="tb-lab">Nazione</span><label for="sfPaese" class="sr">Nazione</label><select id="sfPaese"><option value="">Tutte le nazioni</option>'+[...new Map(speseReali().map(x=>[norm(x.paese||"Italia"),x.paese||"Italia"])).entries()].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,l])=>'<option value="'+esc(k)+'"'+(sf.paese===k?' selected':'')+'>'+esc(l)+'</option>').join("")+'</select></div>'+
+    '<div class="tb-row tb-x"><span class="tb-lab">Luogo</span>'+
       '<label for="sfCitta" class="sr">Città</label><select id="sfCitta"><option value="">Tutte le città</option>'+pl.map(p=>'<option value="'+esc(p.key)+'"'+(sf.citta===p.key?' selected':'')+'>'+esc(p.citta)+(p.prov?' ('+esc(p.prov)+')':'')+'</option>').join("")+'</select>'+
       '<label for="sfProv" class="sr">Provincia</label><select id="sfProv"><option value="">Tutte le province</option>'+provs.map(p=>'<option value="'+esc(p)+'"'+(sf.prov===p?' selected':'')+'>'+esc(p)+'</option>').join("")+'</select>'+
       '<span style="color:var(--muted);font-size:13px">oppure entro</span><label for="sfKm" class="sr">Raggio in km</label><input type="number" id="sfKm" min="1" max="2000" step="1" value="'+esc(sf.km)+'"><span style="color:var(--muted);font-size:13px">km da</span>'+
       '<label for="sfCentro" class="sr">Centro</label><select id="sfCentro"><option value="">scegli una città</option>'+pl.filter(p=>p.lat!=null).map(p=>'<option value="'+esc(p.key)+'"'+(sf.centro===p.key?' selected':'')+'>'+esc(p.citta)+'</option>').join("")+'</select>'+
     '</div>'+
-    '<div class="tb-row"><span class="tb-lab">Categoria</span><div class="scroller">'+C("","Tutte")+Object.keys(CATS).map(k=>C(k,CATS[k])).join("")+'</div></div>'+
-    '<div class="tb-row"><span class="tb-lab">Cerca</span><label for="sfQ" class="sr">Cerca</label><input type="search" id="sfQ" placeholder="Negozio, prodotto, nota…" value="'+esc(sf.q)+'">'+((sf.citta||sf.prov||sf.centro||sf.cat||sf.q||sf.paese)?'<button class="btn sm" type="button" data-action="sf-reset">Azzera filtri</button>':'')+'</div>'+
+    '<div class="tb-row tb-x"><span class="tb-lab">Categoria</span><div class="scroller">'+C("","Tutte")+Object.keys(CATS).map(k=>C(k,CATS[k])).join("")+'</div></div>'+
+    '<div class="tb-row"><span class="tb-lab">Cerca</span><label for="sfQ" class="sr">Cerca</label><input type="search" id="sfQ" placeholder="Negozio, prodotto, nota…" value="'+esc(sf.q)+'"><button class="btn sm tb-more" type="button" onclick="var t=this.closest(`.toolbar`);t.classList.toggle(`open`);window.__tbOpen=t.classList.contains(`open`)">Filtri</button>'+((sf.citta||sf.prov||sf.centro||sf.cat||sf.q||sf.paese)?'<button class="btn sm" type="button" data-action="sf-reset">Azzera filtri</button>':'')+'</div>'+
     '<div class="exportbar"><span class="note" id="expNote"></span><span style="display:flex;gap:8px;flex-wrap:wrap" id="expBtns"><button class="btn sm" type="button" data-action="export-xlsx">Excel</button><button class="btn sm" type="button" data-action="export-pdf">PDF</button><button class="btn sm primary" type="button" data-action="export-pdf-foto">PDF con scontrini</button></span></div>'+
   '</div><div id="spResults"></div>';
   return html;
