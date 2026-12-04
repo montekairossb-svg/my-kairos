@@ -901,6 +901,31 @@ img.th.ok{opacity:1}
 .gauge .eyebrow{font-size:12px!important}
 .day h4,.vkind,.fs legend,.vstats span{text-transform:none!important;letter-spacing:0!important;font-size:14px!important}
 .day h4{font-weight:700!important;color:var(--ink,inherit)!important}
+/* scontrino in un tocco */
+#dlgQuick{border:0;padding:0;border-radius:26px 26px 0 0;margin:auto auto 0;width:100%;max-width:520px;background:var(--surface,#FFFDF7);color:inherit;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+#dlgQuick::backdrop{background:rgba(10,8,4,.45)}
+.qk{padding:18px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.qk-top{display:flex;gap:14px;align-items:center}
+.qk-ph{width:64px;height:84px;border-radius:14px;overflow:hidden;flex:none;background:rgba(0,0,0,.06);display:grid;place-items:center}
+.qk-ph img{width:100%;height:100%;object-fit:cover}
+.qk-amt{font-family:var(--f-num);font-size:32px;font-weight:700;line-height:1.1}
+.qk-shop{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qk-sub{font-size:14px;color:var(--muted)}
+.qk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;min-height:40px;border-top:1px solid rgba(0,0,0,.07);padding-top:10px}
+.qk-row.col{flex-direction:column;align-items:stretch}
+.qk-row>span{font-weight:600;color:var(--muted)}
+.qk-row select{font-size:16px;padding:8px 10px;border-radius:12px;border:1px solid rgba(0,0,0,.12);background:transparent;color:inherit;max-width:60%}
+.qk-row b{text-align:right;font-size:15px;min-width:0}
+.qk-row b small{display:block;font-weight:500;color:var(--muted);font-size:13px}
+.qk-chips{display:flex;gap:6px;flex-wrap:wrap}
+.qk-chips .chipbtn{flex:1;justify-content:center;font-size:14px!important}
+.qk-nota{border-radius:14px;padding:10px 12px;font-weight:600;font-size:15px;background:rgba(0,0,0,.05)}
+.qk-nota.si{background:rgba(46,204,138,.14);color:#127a4f}
+.qk-nota.no{background:rgba(255,176,64,.18);color:#8a5200}
+.qk-acts{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px}
+.qk-acts .btn{justify-content:center;padding:14px 8px}
+@media (prefers-color-scheme:dark){.qk-nota.si{color:#7BF0C0}.qk-nota.no{color:#FFD27A}}
+.qk-chips{flex-wrap:nowrap}.qk-chips .chipbtn{flex:1 1 0;min-width:0;padding:8px 6px!important;font-size:14px!important}
 
 </style>
 
@@ -2207,6 +2232,7 @@ async function processJob(job, file){
       job.status="done"; job.spesaId=sp.__stessoDoc; job.title=(sp.negozio||"Scontrino")+" · "+eur2(sp.importo);
       job.msg="Già caricato (stesso documento n. "+sp.numeroDocumento+"): non l’ho aggiunto di nuovo"; renderJobs(); return;
     }
+    if(!sp.pagamento) sp.pagamento=pagSuggerito(sp);
     const ref=await db.collection("spese").add(sp);
     job.spesaId=ref.id; job.status="done";
     const bal=budgetAlerts(monthKey(sp.data), sp).find(x=>x.cat===sp.categoria);
@@ -2217,10 +2243,50 @@ async function processJob(job, file){
       : [fmtDate(sp.data), placeLine(sp), catLabel(sp.categoria)].filter(Boolean).join(" · ")+(sp.doppione?" · possibile doppione, l’hai già caricato":"")+(monthKey(sp.data)!==curMonth()?" · archiviato in "+MESI_L[+sp.data.slice(5,7)-1].toLowerCase()+" "+sp.data.slice(0,4):"")+(job.extra||"")+(fotoId?"":" · foto non archiviata");
     renderJobs();
     if(sp.stato==="da_verificare" && state.jobs.filter(j=>j.status!=="done"&&j.status!=="error").length===0) setTimeout(()=>openExpense(ref.id),400);
+    else if(state.jobs.filter(j=>j.status!=="done"&&j.status!=="error").length===0) setTimeout(()=>openQuick(Object.assign({id:ref.id},sp)),250);
     else toast("Spesa creata: "+job.title);
   }catch(e){
     job.status="error"; job.msg=errMsg(e); renderJobs();
   }
+}
+
+/* ---------- scontrino in un tocco: una schermata dopo la foto ---------- */
+function tripDi(data){ return isDate(data)?state.viaggi.slice().sort((a,b)=>String(b.dal).localeCompare(String(a.dal))).find(t=>data>=t.dal&&data<=(t.al||t.dal))||null:null; }
+function pagSuggerito(sp){
+  const t=tripDi(sp.data); if(!t) return "";
+  const prev=tripSpese(t).filter(x=>x.pagamento).sort((a,b)=>String(b.creato||"").localeCompare(String(a.creato||"")));
+  return prev.length?prev[0].pagamento:"";
+}
+let qkSp=null;
+function openQuick(sp){
+  qkSp=Object.assign({},sp); let d=document.getElementById("dlgQuick");
+  if(!d){ d=document.createElement("dialog"); d.id="dlgQuick"; document.body.appendChild(d); }
+  renderQuick(); if(!d.open) d.showModal();
+}
+function renderQuick(){
+  const s=qkSp, d=document.getElementById("dlgQuick"); if(!s||!d) return;
+  const t=tripDi(s.data), ex=notaEsclusa(s,t), thumb=s.fotoId?thumbImg(s.fotoId):RECEIPT_ICON;
+  const pg=(k,l)=>'<button type="button" class="chipbtn" data-action="qk-pag" data-v="'+k+'" aria-pressed="'+((s.pagamento||"")===k)+'">'+l+'</button>';
+  d.innerHTML='<div class="qk">'+
+   '<div class="qk-top"><div class="qk-ph">'+thumb+'</div><div style="min-width:0;flex:1"><div class="qk-amt num">'+esc(eur2(s.importo))+'</div><div class="qk-shop">'+esc(s.negozio||catLabel(s.categoria))+'</div><div class="qk-sub">'+esc([fmtDate(s.data),placeLine(s)].filter(Boolean).join(" · "))+'</div></div></div>'+
+   '<div class="qk-row"><span>Categoria</span><select id="qkCat" aria-label="Categoria">'+Object.keys(CATS).map(k=>'<option value="'+k+'"'+(k===s.categoria?' selected':'')+'>'+esc(CATS[k])+'</option>').join("")+'</select></div>'+
+   '<div class="qk-row col"><span>Pagato con</span><div class="qk-chips">'+pg("carta","Mia carta")+pg("contanti","Contanti")+pg("aziendale","Aziendale")+'</div></div>'+
+   '<div class="qk-row"><span>Viaggio</span>'+(t?'<b>✈ '+esc(t.nome||t.luogo||"Viaggio")+' <small>'+esc(tripLabel(t))+'</small></b>':'<button type="button" class="btn sm" data-action="qk-trip">+ Crea viaggio</button>')+'</div>'+
+   '<div class="qk-nota '+(t?(ex?'no':'si'):'')+'">'+(t?(ex?'Non va in nota spese: '+esc(ex):'Va in nota spese ✓'):'Nessun viaggio in questa data')+'</div>'+
+   '<div class="qk-acts"><button type="button" class="btn" data-action="qk-undo">Annulla</button><button type="button" class="btn" data-action="qk-edit">Modifica</button><button type="button" class="btn primary" data-action="qk-ok">Conferma</button></div>'+
+  '</div>';
+  const sel=d.querySelector("#qkCat"); if(sel) sel.onchange=()=>{ qkSave({categoria:sel.value}); };
+}
+async function qkSave(patch){ if(!qkSp) return; Object.assign(qkSp,patch); renderQuick(); try{ await db.collection("spese").doc(qkSp.id).update(patch); }catch(e){ toast(errMsg(e)); } }
+function quickAction(a,b){
+  if(!/^qk-/.test(a)) return false;
+  const d=document.getElementById("dlgQuick"), s=qkSp;
+  if(a==="qk-pag"){ qkSave({pagamento:b.dataset.v}); return true; }
+  if(a==="qk-ok"){ d&&d.close(); toast("Salvato: "+(s&&s.negozio||"spesa")+" · "+eur2(s&&s.importo)); return true; }
+  if(a==="qk-edit"){ d&&d.close(); if(s) openExpense(s.id); return true; }
+  if(a==="qk-trip"){ d&&d.close(); if(s) openTrip(null,s.data); return true; }
+  if(a==="qk-undo"){ d&&d.close(); if(s){ db.collection("spese").doc(s.id).delete().then(()=>toast("Scontrino annullato")).catch(e=>toast(errMsg(e))); } return true; }
+  return false;
 }
 
 /* ---------- dialog: scelta scontrino ---------- */
@@ -2564,6 +2630,7 @@ document.addEventListener("click", e=>{
   if(a==="garage-back"){ state.garageV=""; render(); return; }
   if(a==="sub"){ setTab(b.dataset.t, b.dataset.v); return; }
   if(tripAction(a,b)) return;
+  if(quickAction(a,b)) return;
   if(a==="bm"){ const [y,m]=state.bm.split("-").map(Number); const d=new Date(y,m-1+(+b.dataset.v),1); state.bm=d.getFullYear()+"-"+pad(d.getMonth()+1); render(); return; }
   if(a==="fisco-anno"){ state.fiscoAnno+= +b.dataset.v; render(); return; }
   if(a==="ask-chip"){ state.ask.q=b.dataset.q; askNow(); return; }
