@@ -970,6 +970,26 @@ img.th.ok{opacity:1}
 .ask-row .btn.ask-go{width:46px;padding:0!important;justify-content:center}
 .ask-chips{margin-left:-14px!important;margin-right:-14px!important;padding:0 14px 2px!important;scroll-padding-left:14px}
 
+/* ===== Wallet 2026-12-04 ===== */
+.wl-h{font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:16px 0 6px;opacity:.75}
+.wl-steps li{margin-bottom:6px}
+.wl-steps code,.set-body code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:rgba(255,210,122,.25);padding:1px 4px;border-radius:4px}
+.wl-card{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.08)}
+.wl-card span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.wl-card select{font-size:16px;max-width:130px}
+#dlgWallet textarea{width:100%;font-size:16px}
+@media (max-width:560px){
+  .topbar [data-action="wl-paste"]{grid-column:3;grid-row:1;justify-self:start;width:40px;height:40px}
+  .hero:not(.compact) .topbar .brand{gap:6px}
+  .hero:not(.compact) .topbar .brand .logo svg{width:32px;height:28px}
+  .hero:not(.compact) .sig{font-size:10px!important}
+  .hero:not(.compact) .sig b{letter-spacing:.13em!important}
+  .hero.compact .topbar{grid-template-columns:minmax(0,1fr) auto auto auto}
+  .hero.compact .topbar [data-action="wl-paste"]{grid-column:2;justify-self:auto}
+  .hero.compact .topbar [data-action="scan"]{grid-column:3}
+  .hero.compact .topbar [data-action="settings"]{grid-column:4}
+}
+
 </style>
 
 <header class="hero">
@@ -981,6 +1001,7 @@ img.th.ok{opacity:1}
       </div>
       <div class="actions">
         <button class="btn ghost-dark" data-action="install" type="button" id="installBtn" hidden>Installa come app</button>
+        <button class="btn ghost-dark icon-only" data-action="wl-paste" type="button" aria-label="Incolla un pagamento (Apple Pay, Google Pay)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg></button>
         <button class="btn ghost-dark icon-only" data-action="settings" type="button" aria-label="Dati, backup e sincronizzazione"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
         <button class="btn ghost-dark" data-action="add-income" type="button">+ Entrata</button>
         <button class="btn ghost-dark" data-action="add-deadline" type="button">+ Scadenza</button>
@@ -1589,6 +1610,154 @@ function tripAction(a,b){
   if(a==="trip-pdf"){ exportNota(b,[t]); return true; }
   return false;
 }
+
+/* ---------- Wallet: pagamenti Apple Pay / Google Pay → spesa già compilata ---------- */
+const WL_ICON='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>';
+const WL_CUR={"€":"EUR","$":"USD","£":"GBP","¥":"JPY","CHF":"CHF","FR.":"CHF","US$":"USD"};
+function wlAmount(t){
+  t=String(t||"").replace(/ /g," ");
+  const codes="EUR|USD|GBP|CHF|JPY|CZK|PLN|HUF|SEK|NOK|DKK|RON|BGN|TRY|AED|CAD|AUD";
+  const num="(-?\\d{1,3}(?:[.,' ]\\d{3})*(?:[.,]\\d{1,2})?|-?\\d+(?:[.,]\\d{1,2})?)";
+  const re=[new RegExp("(€|US\\$|\\$|£|¥|\\b(?:"+codes+")\\b|\\bFr\\.)\\s?"+num,"i"), new RegExp(num+"\\s?(€|\\$|£|¥|\\b(?:"+codes+")\\b|\\beuro\\b)","i")];
+  for(let k=0;k<2;k++){ const m=t.match(re[k]); if(!m) continue;
+    const cur=(k===0?m[1]:m[2]).toUpperCase(), raw=(k===0?m[2]:m[1]);
+    const v=wlNum(raw); if(!(v>0)) continue;
+    return {importo:v, valuta:WL_CUR[cur]||(cur==="EURO"?"EUR":cur), resto:t.replace(m[0]," ")}; }
+  const m=t.match(/(\d+[.,]\d{2})\b/); if(m) return {importo:wlNum(m[1]), valuta:"EUR", resto:t.replace(m[0]," ")};
+  return null;
+}
+function wlNum(s){ s=String(s).replace(/[' ]/g,""); const lc=Math.max(s.lastIndexOf(","),s.lastIndexOf("."));
+  if(lc>=0 && s.length-lc-1<=2){ s=s.slice(0,lc).replace(/[.,]/g,"")+"."+s.slice(lc+1); } else s=s.replace(/[.,]/g,"");
+  const x=Math.abs(parseFloat(s)); return isFinite(x)?Math.round(x*100)/100:0; }
+const WL_MESI={gen:1,feb:2,mar:3,apr:4,mag:5,giu:6,lug:7,ago:8,set:9,ott:10,nov:11,dic:12,jan:1,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,dec:12};
+function wlDate(t){
+  t=String(t||""); let d=null, ora="";
+  let m=t.match(/\b(\d{4})-(\d{2})-(\d{2})/); if(m) d=m[1]+"-"+m[2]+"-"+m[3];
+  if(!d){ m=t.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/); if(m){ const y=m[3].length===2?"20"+m[3]:m[3]; d=y+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0"); } }
+  if(!d){ m=t.match(/\b(\d{1,2})\s+([a-zà-ù]{3})[a-zà-ù]*\.?\s+(\d{4})\b/i); if(m && WL_MESI[m[2].toLowerCase()]) d=m[3]+"-"+String(WL_MESI[m[2].toLowerCase()]).padStart(2,"0")+"-"+m[1].padStart(2,"0"); }
+  if(!d){ m=t.match(/\b([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\b/i); if(m && WL_MESI[m[1].toLowerCase()]) d=m[3]+"-"+String(WL_MESI[m[1].toLowerCase()]).padStart(2,"0")+"-"+m[2].padStart(2,"0"); }
+  m=t.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b(?:\s*([AP]M)\b)?/i)||t.match(/\b(?:ore|alle)\s+([01]?\d|2[0-3])[.]([0-5]\d)\b()/i);
+  if(m){ let hh=+m[1]; if(m[3]&&/pm/i.test(m[3])&&hh<12) hh+=12; if(m[3]&&/am/i.test(m[3])&&hh===12) hh=0; ora=String(hh).padStart(2,"0")+":"+m[2]; }
+  if(d && (!isDate(d) || d>ymd(new Date(Date.now()+864e5)))) d=null;
+  return {data:d, ora};
+}
+function wlCat(neg){
+  const a=" "+String(neg||"").toUpperCase()+" ";
+  if(/\b(ESSO|ENI|AGIP|Q8|IP|TAMOIL|API|SHELL|TOTAL|ERG|REPSOL|BP|CARBURANT|DISTRIBUT|BENZIN|FUEL)\b/.test(a)) return "carburante";
+  if(/FARMACI|PARAFARM|MEDIC|DENTIST|OTTIC|PHARMA/.test(a)) return "salute";
+  if(/AUTOSTRAD|PEDAGG|TELEPASS|PARCHEGG|PARKING|TRENITALIA|ITALO|TAXI|UBER|FREE ?NOW|ATM |ATAC|METRO|RYANAIR|EASYJET|ITA AIRWAYS|ALITALIA|AIRPORT|AEROPORT/.test(a)) return "trasporti";
+  if(/HOTEL|ALBERGO|B&B|BOOKING|AIRBNB|RESORT|HOSTEL/.test(a)) return "svago";
+  if(/ESSELUNGA|CONAD|COOP|CARREFOUR|LIDL|EUROSPIN|PENNY|DESPAR|SPAR|PAM|SUPERMERC|IPERMERC|ALIMENTAR|MARKET|ALDI|TIGRE/.test(a)) return "alimentari";
+  if(/RISTORANT|PIZZ|TRATTORI|OSTERIA|\bBAR\b|CAFF|CAFE|AUTOGRILL|MCDONALD|BURGER|SUSHI|STARBUCKS|PASTICC|GELAT/.test(a)) return "ristoranti";
+  if(/OFFICINA|GOMMIST|RICAMBI|CARROZZ|ELETTRAUTO|LAVAGGIO/.test(a)) return "veicoli";
+  if(/NETFLIX|SPOTIFY|APPLE\.COM|ICLOUD|GOOGLE ?\*|AMAZON PRIME|DISNEY/.test(a)) return "abbonamenti";
+  if(/AMAZON|ZARA|H&M|OVS|DECATHLON|IKEA|MEDIAWORLD|UNIEURO|ZALANDO/.test(a)) return "shopping";
+  return "altro";
+}
+const wlClean=s=>String(s||"").replace(/[•·*]+/g," ").replace(/\s+/g," ").trim();
+const wlCardKey=c=>norm(wlClean(c)).replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
+/* una riga "MK|importo|esercente|carta|data" (dal Comando Rapido) oppure testo libero (notifica o email di Google Pay / banca) */
+function wlParse(text){
+  text=String(text||"").trim(); if(!text) return [];
+  const out=[];
+  const mk=text.split(/\r?\n/).map(l=>l.trim()).filter(l=>/^MK\s*\|/i.test(l));
+  if(mk.length){ mk.forEach(l=>{ const p=l.split("|").map(x=>x.trim()); const a=wlAmount(p[1]); if(!a) return; const dt=wlDate(p[4]||"");
+      out.push({importo:a.importo, valuta:a.valuta, negozio:wlClean(p[2]).slice(0,80), carta:wlClean(p[3]).slice(0,60), data:dt.data||todayStr(), ora:dt.ora||"", chiave:l}); });
+    return out; }
+  const a=wlAmount(text); if(!a) return [];
+  const r=a.resto.replace(/\s+/g," ");
+  let neg="", m=r.match(/\b(?:a|presso|da|su|at|to|from|beim|chez)\s+([A-Za-zÀ-ÿ0-9][^,;\n]*?)(?=\s+(?:con|with|il|del|in data|on|tramite|mediante|carta|card|alle|ore|per)\b|[,;\n]|\s*·|\s*\.\s|$)/i);
+  if(m) neg=m[1].replace(/^(?:(?:a|presso|da|su|at|to|from)\s+)+/i,"");
+  if(!neg){ const first=text.split(/\n|·|\|/).map(x=>x.trim()).find(x=>x && !wlAmount(x) && !/google|wallet|apple|pagament|payment|hai pagato|you paid/i.test(x)); if(first) neg=first; }
+  let carta=""; m=text.match(/\b(visa|mastercard|master card|maestro|amex|american express|carta|card|bancomat|postepay|revolut|n26|hype)\b[^\n,;]*?(\d{4})\b/i);
+  if(m) carta=(m[1]+" "+m[2]); else { m=text.match(/\b(visa|mastercard|maestro|amex|american express|postepay|revolut|n26|hype|bancomat)\b/i); if(m) carta=m[1]; }
+  const dt=wlDate(a.resto);
+  out.push({importo:a.importo, valuta:a.valuta, negozio:wlClean(neg).replace(/\s+(il|del|on)$/i,"").slice(0,80), carta:wlClean(carta), data:dt.data||todayStr(), ora:dt.ora||"", chiave:text.slice(0,300)});
+  return out;
+}
+function wlProfilo(){ return state.profilo.find(x=>x.id==="wallet")||{carte:{}}; }
+function wlPagDi(carta){ const k=wlCardKey(carta); if(!k) return ""; const c=wlProfilo().carte||{}; return c[k]&&c[k].pag||""; }
+async function wlRicorda(carta,pag){ const k=wlCardKey(carta); if(!k||!db) return; const p=wlProfilo(); const carte=Object.assign({},p.carte||{}); if(carte[k]&&carte[k].pag===pag) return;
+  carte[k]={nome:wlClean(carta), pag}; try{ await db.collection("profilo").doc("wallet").set({carte}); }catch(_){} }
+function wlHash(s){ let h=5381; s=String(s); for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return "w"+(h>>>0).toString(36); }
+async function wlImport(text, opts){
+  opts=opts||{}; const items=wlParse(text);
+  if(!items.length){ if(!opts.quiet) wlDialog(text,"Non trovo un importo: incolla il testo del pagamento"); return 0; }
+  if(!db){ toast("Archivio non pronto, riprova tra un attimo"); return 0; }
+  let last=null, n=0, gia=0;
+  for(const it of items){
+    const key=wlHash(it.chiave);
+    if(state.spese.some(s=>s.walletKey===key)){ gia++; continue; }
+    const sp={ data:it.data, ora:it.ora, importo:it.importo, negozio:it.negozio, ragioneSociale:"", partitaIva:"", indirizzo:"", citta:"", provincia:"", cap:"", paese:"Italia", lat:null, lng:null,
+      categoria:wlCat(it.negozio), iva:0, pagamento:wlPagDi(it.carta), voci:[], note:it.carta?"Wallet · "+it.carta:"Wallet", fotoId:null, veicoloId:"", origine:"wallet", carta:it.carta, walletKey:key,
+      stato:it.negozio?"ok":"da_verificare", creato:new Date().toISOString() };
+    if(it.valuta && it.valuta!=="EUR"){ sp.valuta=it.valuta; sp.importoOriginale=it.importo; try{ await convertiSpesa(sp); }catch(_){} }
+    if(sp.categoria==="carburante" && state.veicoli.filter(v=>!v.esempio).length===1) sp.veicoloId=state.veicoli.filter(v=>!v.esempio)[0].id;
+    const dup=state.spese.find(o=>o.data===sp.data && Math.abs((+o.importo||0)-sp.importo)<0.01 && o.origine!=="wallet");
+    if(dup) sp.doppione=true;
+    if(!sp.pagamento) sp.pagamento=pagSuggerito(sp);
+    const ref=await db.collection("spese").add(sp); last=Object.assign({id:ref.id},sp); n++;
+  }
+  if(last){ if(n>1) toast("Aggiunti "+n+" pagamenti dal Wallet"); setTimeout(()=>openQuick(last),150); }
+  else if(gia && !opts.quiet) toast(gia===1?"Questo pagamento è già in My Kairos":"Questi pagamenti sono già in My Kairos");
+  return n;
+}
+async function wlPaste(){
+  let t="";
+  try{ if(navigator.clipboard && navigator.clipboard.readText) t=await navigator.clipboard.readText(); }catch(_){}
+  if(t && wlParse(t).length){ wlImport(t); return; }
+  wlDialog("", t?"Negli appunti non c’è un pagamento":"");
+}
+function wlDialog(val,msg){
+  let d=document.getElementById("dlgWallet"); if(!d){ d=document.createElement("dialog"); d.id="dlgWallet"; document.body.appendChild(d); }
+  d.innerHTML='<div class="dlg-head"><h2>Pagamento</h2><button class="x" type="button" data-close aria-label="Chiudi">✕</button></div><div class="dlg set-body">'+
+    (msg?'<p class="err-line">'+esc(msg)+'</p>':'')+
+    '<div class="field"><label for="wlTxt">Incolla qui il pagamento</label><textarea id="wlTxt" rows="4" placeholder="Es. Hai pagato 12,50 € a Bar Roma con Visa ••1234">'+esc(val||"")+'</textarea><small class="hint">Notifica o email di Google Pay, della banca, o il testo copiato dal Comando Rapido di Apple Pay.</small></div>'+
+    '<div class="set-acts"><button class="btn" type="button" data-action="wl-guida">Come collegare il Wallet</button><button class="btn primary" type="button" data-action="wl-ok">Aggiungi spesa</button></div></div>';
+  if(!d.open) d.showModal();
+}
+function wlGuida(){
+  let d=document.getElementById("dlgWallet"); if(!d){ d=document.createElement("dialog"); d.id="dlgWallet"; document.body.appendChild(d); }
+  d.innerHTML='<div class="dlg-head"><h2>Collega il Wallet</h2><button class="x" type="button" data-close aria-label="Chiudi">✕</button></div><div class="dlg set-body">'+WL_GUIDA+'</div>';
+  if(!d.open) d.showModal();
+}
+const WL_GUIDA=
+  '<h3 class="wl-h">Apple Pay · una volta sola</h3><ol class="steps wl-steps">'+
+  '<li>Apri <b>Comandi Rapidi</b> › <b>Automazione</b> › <b>+</b> › <b>Transazione</b>.</li>'+
+  '<li>Lascia tutte le carte, scegli <b>Esegui immediatamente</b> › Avanti › <b>Nuova automazione vuota</b>.</li>'+
+  '<li>Aggiungi l’azione <b>Testo</b> e scrivi <code>MK|</code> poi tocca <b>Importo</b>, <code>|</code>, <b>Esercente</b>, <code>|</code>, <b>Carta o pass</b>, <code>|</code>, <b>Data attuale</b>.</li>'+
+  '<li>Aggiungi l’azione <b>Copia negli appunti</b>. Fine.</li></ol>'+
+  '<p class="hint">Dopo un pagamento apri My Kairos e tocca <b>'+'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg> Pagamento</b> › Incolla: la spesa è già compilata, confermi e basta. La prima volta scegli se la carta è <b>aziendale</b> o tua: me lo ricordo.</p>'+
+  '<h3 class="wl-h">Google Pay</h3>'+
+  '<p class="hint">Su iPhone Google Pay non paga nei negozi e non avvisa i Comandi Rapidi. Copia la notifica o l’email del pagamento (o quella della banca) e tocca <b>Pagamento</b>: leggo importo, negozio e carta.</p>'+
+  '<p class="hint">Su un telefono <b>Android</b>: con MacroDroid o Tasker, alla notifica di Google Wallet apri<br><code style="word-break:break-all">'+esc(location.origin+location.pathname)+'#paga?i={importo}&n={negozio}&c={carta}</code></p>';
+function wlAction(a,b){
+  if(!/^wl-/.test(a)) return false;
+  if(a==="wl-paste"){ wlPaste(); return true; }
+  if(a==="wl-guida"){ wlGuida(); return true; }
+  if(a==="wl-ok"){ const d=document.getElementById("dlgWallet"), t=d&&d.querySelector("#wlTxt"); const v=t?t.value:""; if(!wlParse(v).length){ const e=d.querySelector(".err-line"); if(e) e.textContent="Non trovo un importo"; else wlDialog(v,"Non trovo un importo"); return true; } d.close(); wlImport(v); return true; }
+  if(a==="wl-forget"){ const p=wlProfilo(), carte=Object.assign({},p.carte||{}); delete carte[b.dataset.v]; db.collection("profilo").doc("wallet").set({carte}).then(()=>renderSettings()); return true; }
+  return false;
+}
+document.addEventListener("change",e=>{ const t=e.target; if(t && t.dataset && t.dataset.wcard!==undefined){ const p=wlProfilo(), carte=Object.assign({},p.carte||{}); const k=t.dataset.wcard; carte[k]=Object.assign({},carte[k]||{nome:k},{pag:t.value}); db.collection("profilo").doc("wallet").set({carte}).then(()=>toast("Carta aggiornata")); } });
+function wlSettingsHtml(){
+  const carte=wlProfilo().carte||{}, ks=Object.keys(carte);
+  return '<div class="set-acts col"><button class="btn primary" type="button" data-action="wl-paste">Incolla un pagamento</button></div>'+
+    (ks.length?'<h3 class="wl-h">Le tue carte</h3>'+ks.map(k=>'<div class="wl-card"><span>'+esc(carte[k].nome||k)+'</span><select data-wcard="'+esc(k)+'" aria-label="Pagamento per '+esc(carte[k].nome||k)+'">'+[["carta","Mia carta"],["aziendale","Aziendale"],["bancomat","Bancomat"],["","Chiedi"]].map(([v,l])=>'<option value="'+v+'"'+((carte[k].pag||"")===v?' selected':'')+'>'+l+'</option>').join("")+'</select><button class="x" type="button" data-action="wl-forget" data-v="'+esc(k)+'" aria-label="Dimentica">✕</button></div>').join(""):'')+
+    WL_GUIDA;
+}
+/* link diretto: #paga?i=12,50&n=Bar Roma&c=Visa (Android, Mac, prove) */
+let wlPending=null;
+function wlFromHash(){
+  const h=location.hash; if(!/^#paga\?/.test(h)) return false;
+  const q=new URLSearchParams(h.slice(6)); const line="MK|"+(q.get("i")||"")+"|"+(q.get("n")||"")+"|"+(q.get("c")||"")+"|"+(q.get("d")||"");
+  wlPending=line; try{ history.replaceState(null,"",location.pathname+"#spese"); }catch(_){}
+  wlTryPending(); return true;
+}
+function wlTryPending(){ if(!wlPending) return; if(!db || !allLoaded()){ setTimeout(wlTryPending,400); return; } const l=wlPending; wlPending=null; wlImport(l); }
+window.addEventListener("hashchange",wlFromHash);
+setTimeout(wlFromHash,0);
+window.KairosWallet={parse:wlParse, cat:wlCat, importa:wlImport, profilo:wlProfilo, dialog:wlDialog, settings:()=>{ state.setPage="wallet"; renderSettings(); document.getElementById("dlgSettings").showModal(); }};
 
 /* ---------- SCADENZE ---------- */
 function viewScadenze(){
@@ -2310,10 +2479,10 @@ function openQuick(sp){
 }
 function renderQuick(){
   const s=qkSp, d=document.getElementById("dlgQuick"); if(!s||!d) return;
-  const t=tripDi(s.data), ex=notaEsclusa(s,t), thumb=s.fotoId?thumbImg(s.fotoId):RECEIPT_ICON;
+  const t=tripDi(s.data), ex=notaEsclusa(s,t), thumb=s.fotoId?thumbImg(s.fotoId):s.origine==="wallet"?WL_ICON:RECEIPT_ICON;
   const pg=(k,l)=>'<button type="button" class="chipbtn" data-action="qk-pag" data-v="'+k+'" aria-pressed="'+((s.pagamento||"")===k)+'">'+l+'</button>';
   d.innerHTML='<div class="qk">'+
-   '<div class="qk-top"><div class="qk-ph">'+thumb+'</div><div style="min-width:0;flex:1"><div class="qk-amt num">'+esc(eur2(s.importo))+'</div><div class="qk-shop">'+esc(s.negozio||catLabel(s.categoria))+'</div><div class="qk-sub">'+esc([fmtDate(s.data),placeLine(s)].filter(Boolean).join(" · "))+'</div></div></div>'+
+   '<div class="qk-top"><div class="qk-ph">'+thumb+'</div><div style="min-width:0;flex:1"><div class="qk-amt num">'+esc(eur2(s.importo))+'</div><div class="qk-shop">'+esc(s.negozio||catLabel(s.categoria))+'</div><div class="qk-sub">'+esc([fmtDate(s.data)+(s.ora?" "+s.ora:""),placeLine(s),s.carta||""].filter(Boolean).join(" · "))+'</div></div></div>'+
    '<div class="qk-row"><span>Categoria</span><select id="qkCat" aria-label="Categoria">'+Object.keys(CATS).map(k=>'<option value="'+k+'"'+(k===s.categoria?' selected':'')+'>'+esc(CATS[k])+'</option>').join("")+'</select></div>'+
    '<div class="qk-row col"><span>Pagato con</span><div class="qk-chips">'+pg("carta","Mia carta")+pg("contanti","Contanti")+pg("aziendale","Aziendale")+'</div></div>'+
    '<div class="qk-row"><span>Viaggio</span>'+(t?'<b>✈ '+esc(t.nome||t.luogo||"Viaggio")+' <small>'+esc(tripLabel(t))+'</small></b>':'<button type="button" class="btn sm" data-action="qk-trip">+ Crea viaggio</button>')+'</div>'+
@@ -2326,7 +2495,7 @@ async function qkSave(patch){ if(!qkSp) return; Object.assign(qkSp,patch); rende
 function quickAction(a,b){
   if(!/^qk-/.test(a)) return false;
   const d=document.getElementById("dlgQuick"), s=qkSp;
-  if(a==="qk-pag"){ qkSave({pagamento:b.dataset.v}); return true; }
+  if(a==="qk-pag"){ qkSave({pagamento:b.dataset.v}); if(s&&s.carta) wlRicorda(s.carta,b.dataset.v); return true; }
   if(a==="qk-ok"){ d&&d.close(); toast("Salvato: "+(s&&s.negozio||"spesa")+" · "+eur2(s&&s.importo)); return true; }
   if(a==="qk-edit"){ d&&d.close(); if(s) openExpense(s.id); return true; }
   if(a==="qk-trip"){ d&&d.close(); if(s) openTrip(null,s.data); return true; }
@@ -2678,6 +2847,7 @@ document.addEventListener("click", e=>{
   if(a==="sub"){ setTab(b.dataset.t, b.dataset.v); return; }
   if(tripAction(a,b)) return;
   if(quickAction(a,b)) return;
+  if(wlAction(a,b)) return;
   if(a==="bm"){ const [y,m]=state.bm.split("-").map(Number); const d=new Date(y,m-1+(+b.dataset.v),1); state.bm=d.getFullYear()+"-"+pad(d.getMonth()+1); render(); return; }
   if(a==="fisco-anno"){ state.fiscoAnno+= +b.dataset.v; render(); return; }
   if(a==="ask-chip"){ state.ask.q=b.dataset.q; askNow(); return; }
@@ -2829,7 +2999,7 @@ async function renderSettings(){
   const IC={dati:'<path d="M4 7c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3z"/><path d="M4 7v10c0 2 3.6 3 8 3s8-1 8-3V7M4 12c0 2 3.6 3 8 3s8-1 8-3"/>',
     backup:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>', sync:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/>',
     accesso:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', avvisi:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
-    valute:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5a3.5 3.5 0 1 0 0 5M8 11h5M8 13h5"/>', societa:'<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-5h6v5M8 10h2M14 10h2"/>', app:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'};
+    valute:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5a3.5 3.5 0 1 0 0 5M8 11h5M8 13h5"/>', societa:'<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-5h6v5M8 10h2M14 10h2"/>', app:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', wallet:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>'};
   const ico=k=>'<span class="set-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg></span>';
   const P={
     dati:['I tuoi dati','<p class="set-line">'+n.sp+' spese ('+n.ft+' con foto), '+n.en+' entrate, '+n.sc+' scadenze, '+n.ve+' mezzi'+(est&&est.usage?' · '+mb(est.usage)+' usati':'')+'.</p><p class="hint">Tutto resta sul telefono, anche senza internet. Scontrini e domande all’assistente non escono dal dispositivo.</p>', est&&est.usage?mb(est.usage):n.sp+' spese'],
@@ -2840,11 +3010,12 @@ async function renderSettings(){
     valute:['Valute','<p class="hint">Le spese in valuta estera sono convertite al cambio BCE del giorno del pagamento. Senza internet uso l’ultimo cambio salvato ('+esc(fmtDate(KairosRates.info().data))+') e lo correggo appena torna la rete.</p>', 'BCE'],
     voce:['Voce dell’assistente', (asVoci().length?'<div class="field"><label for="voceSel">Voce</label><select id="voceSel">'+asVoci().map(x=>'<option value="'+esc(x.voiceURI||x.name)+'"'+((asVoice()||{}).voiceURI===x.voiceURI?' selected':'')+'>'+esc(x.name+(AS_DONNE.test(x.name)?" · donna":""))+'</option>').join("")+'</select></div><div class="set-acts col"><button class="btn primary" type="button" data-action="voce-prova">Prova la voce</button><button class="btn" type="button" data-action="ask-voce">'+(asVoceOn()?'Non leggere più le risposte':'Leggi le risposte ad alta voce')+'</button></div>':'<p class="hint">Nessuna voce italiana trovata su questo dispositivo.</p>')+
       '<p class="hint">Per una voce più naturale: Impostazioni dell’iPhone › Accessibilità › Contenuto letto › Voci › Italiano › scarica <b>Alice (migliorata)</b> o <b>Federica (premium)</b>, poi sceglila qui.</p>', ((asVoice()||{}).name||'—')],
-    societa:['Società', '', pr.ragione||'—']
+    societa:['Società', '', pr.ragione||'—'],
+    wallet:['Wallet e pagamenti', wlSettingsHtml(), Object.keys(wlProfilo().carte||{}).length?Object.keys(wlProfilo().carte).length+' carte':'Apple Pay']
   };
   const pg=state.setPage||"";
   const row=k=>'<button type="button" class="set-row" data-action="set-go" data-v="'+k+'">'+ico(k)+'<span class="set-t">'+esc(P[k][0])+'</span><span class="set-v">'+esc(P[k][2]||"")+'</span><svg class="set-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>';
-  const menu='<div class="set-group"><h3>Dati</h3>'+row("dati")+row("backup")+row("sync")+'</div><div class="set-group"><h3>Sicurezza e avvisi</h3>'+row("accesso")+row("avvisi")+'</div><div class="set-group"><h3>Assistente</h3>'+row("voce")+'</div><div class="set-group"><h3>Lavoro</h3>'+row("societa")+row("valute")+'</div><p class="ai-note" style="text-align:center">My Kairos · design by Montekairos</p>';
+  const menu='<div class="set-group"><h3>Dati</h3>'+row("dati")+row("backup")+row("sync")+'</div><div class="set-group"><h3>Sicurezza e avvisi</h3>'+row("accesso")+row("avvisi")+'</div><div class="set-group"><h3>Assistente</h3>'+row("voce")+'</div><div class="set-group"><h3>Lavoro</h3>'+row("societa")+row("wallet")+row("valute")+'</div><p class="ai-note" style="text-align:center">My Kairos · design by Montekairos</p>';
   d.innerHTML='<div class="dlg-head">'+(pg?'<button class="set-back" type="button" data-action="set-go" data-v="" aria-label="Indietro"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>':'')+'<h2>'+(pg?esc(P[pg][0]):"Impostazioni")+'</h2><button class="x" type="button" data-close aria-label="Chiudi">✕</button></div>'+
     '<div class="dlg set-body set-pane '+(pg?'in':'out')+'">'+(pg?P[pg][1]:menu)+'</div>';
   const vsel=d.querySelector("#voceSel"); if(vsel) vsel.addEventListener("change",()=>{ try{ localStorage.setItem("mk-voce-nome",vsel.value); }catch(_){} asSpeakForce("Ciao, adesso parlo così."); renderSettings(); });
