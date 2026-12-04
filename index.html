@@ -1582,7 +1582,7 @@ async function exportFiscoXlsx(btn){
 
 /* ----- CHIEDI ----- */
 const ASK_CHIPS=["Quanto ho speso questo mese?","Su cosa spendo di più quest’anno?","Quanto mi costa la Panda al mese?","Cosa scade nei prossimi 30 giorni?","Quando scade l’assicurazione?","Quanto ho risparmiato il mese scorso?"];
-function askCard(){
+function askCardOld(){
   const a=state.ask, chips=ASK_CHIPS.map(q=>q.replace("la Panda", state.veicoli[0]?("“"+state.veicoli[0].nome+"”"):"l’auto"));
   return '<div class="ask"><div class="ask-row"><label class="sr" for="askQ">Fai una domanda sui tuoi dati</label><input id="askQ" type="text" placeholder="Chiedi: quanto ho speso a Milano a novembre?" value="'+esc(a.q)+'" autocomplete="off">'+
    (caps.dictation?'<button type="button" class="mic'+(micOn?' on':'')+'" data-action="ask-mic" aria-label="'+(micOn?'Ferma la dettatura':'Fai la domanda a voce')+'"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>':'')+
@@ -1603,7 +1603,7 @@ function dataContext(){
   let body=""; let n=0; for(const r of rows){ if(fixed.length+body.length+r.length+1>lim) break; body+=r+"\n"; n++; }
   return {text:fixed+body, omitted:rows.length-n};
 }
-async function askNow(){
+async function askNowOld(){
   const q=String(state.ask.q||"").trim(); if(!q){ document.getElementById("askQ")?.focus(); return; }
   if(!assistant){ state.ask.err="L’assistente non è pronto, riprova tra un attimo."; render(); return; }
   if(micOn){ try{ await caps.dictation.stop(); }catch(_){} }
@@ -1618,12 +1618,211 @@ function setupDictation(){
   d.onFinal(({text})=>{ micBase=(micBase+" "+text).trim(); state.ask.q=micBase; const el=document.getElementById("askQ"); if(el) el.value=micBase; });
   d.onState(({state:st})=>{ const was=micOn; micOn = st==="listening"||st==="starting"; if(was!==micOn){ const b=document.querySelector(".mic"); if(b) b.classList.toggle("on",micOn); if(was && !micOn && state.ask.q.trim() && !state.ask.busy) askNow(); } });
 }
-function toggleMic(){
+function toggleMicOld(){
   const d=caps.dictation; if(!d) return;
   if(micOn){ d.stop().catch(()=>{}); return; }
   micBase=""; state.ask.q=""; const el=document.getElementById("askQ"); if(el) el.value="";
   d.start().catch(e=>{ micOn=false; if(e&&e.code==="not_granted") toast("Dettatura non consentita: scrivi la domanda"); });
   micOn=true; const b=document.querySelector(".mic"); if(b) b.classList.add("on");
+}
+
+/* ---------- ASSISTENTE: comandi, domande complesse, voce (2026-12-04) ---------- */
+const AS_MESI=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+const asN=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’']/g," ").replace(/\s+/g," ").trim();
+const asCap=s=>String(s||"").trim().replace(/(^|[\s-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+const AS_MRE="(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)";
+function asMonth(w){ w=asN(w); const i=AS_MESI.findIndex(m=>m===w||m.slice(0,3)===w); return i; }
+function asYmd(y,m,d){ return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"); }
+function asGuessYear(m,d){ const t=new Date(todayStr()+"T12:00"); const y=t.getFullYear(); const c=new Date(y,m,d); return c-t>45*864e5?y-1:y; }
+/* intervallo di date in un testo normalizzato: {dal,al,raw} */
+function asDates(q){
+  const t=new Date(todayStr()+"T12:00"); let m;
+  const one=d=>({dal:ymd(d),al:ymd(d)});
+  if((m=q.match(new RegExp("\\bdal (\\d{1,2})(?: "+AS_MRE+")?(?: (20\\d\\d))? al (\\d{1,2}) "+AS_MRE+"(?: (20\\d\\d))?")))){ const m2=asMonth(m[5]), m1=m[2]?asMonth(m[2]):m2; const y2=m[6]?+m[6]:(m[3]?+m[3]:asGuessYear(m2,+m[4])); const y1=m[3]?+m[3]:(m1>m2?y2-1:y2); return {dal:asYmd(y1,m1,+m[1]),al:asYmd(y2,m2,+m[4]),raw:m[0]}; }
+  if((m=q.match(new RegExp("\\b(\\d{1,2}) ?(?:-|al|e) ?(\\d{1,2}) "+AS_MRE+"(?: (20\\d\\d))?")))){ const mo=asMonth(m[3]); const y=m[4]?+m[4]:asGuessYear(mo,+m[1]); return {dal:asYmd(y,mo,+m[1]),al:asYmd(y,mo,+m[2]),raw:m[0]}; }
+  if((m=q.match(new RegExp("\\b(\\d{1,2}) "+AS_MRE+"(?: (20\\d\\d))?")))){ const mo=asMonth(m[2]); const y=m[3]?+m[3]:asGuessYear(mo,+m[1]); const d=asYmd(y,mo,+m[1]); return {dal:d,al:d,raw:m[0]}; }
+  if((m=q.match(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?\b/))){ const mo=+m[2]-1; let y=m[3]?+m[3]:asGuessYear(mo,+m[1]); if(y<100) y+=2000; const d=asYmd(y,mo,+m[1]); return {dal:d,al:d,raw:m[0]}; }
+  if(/\b(l )?altro ieri\b|\baltroieri\b/.test(q)){ const d=new Date(t); d.setDate(d.getDate()-2); return Object.assign(one(d),{raw:"altro ieri"}); }
+  if(/\bieri\b/.test(q)){ const d=new Date(t); d.setDate(d.getDate()-1); return Object.assign(one(d),{raw:"ieri"}); }
+  if(/\boggi\b/.test(q)) return Object.assign(one(t),{raw:"oggi"});
+  if(/\bdomani\b/.test(q)){ const d=new Date(t); d.setDate(d.getDate()+1); return Object.assign(one(d),{raw:"domani"}); }
+  return null;
+}
+function asAmount(q){ const m=q.match(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro|eur)\b/)||q.match(/(?:€|euro)\s*(\d+(?:[.,]\d{1,2})?)/)||q.match(/\b(?:di|da|per|importo)\s+(\d+(?:[.,]\d{1,2})?)\b(?!\s*(?:km|chilometri|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre))/); return m?parseFloat(m[1].replace(",",".")):0; }
+function asKm(q){ const m=q.match(/(\d+(?:[.,]\d+)?)\s*(?:km|chilometri)\b/); return m?parseFloat(m[1].replace(",",".")):0; }
+function asVeh(q){ for(const v of state.veicoli){ const n=asN(v.nome); if(n&&new RegExp("\\b"+n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b").test(q)) return v; const tg=asN(v.targa).replace(/\s/g,""); if(tg&&q.replace(/\s/g,"").includes(tg)) return v; } return null; }
+function asPag(q){ if(/carta aziendale|aziendale|della societa|della ditta/.test(q)) return "aziendale"; if(/contanti|cash/.test(q)) return "contanti"; if(/bancomat/.test(q)) return "bancomat"; if(/\bcarta\b|visa|mastercard|amex/.test(q)) return "carta"; return ""; }
+function asCat(q){
+  const W={ristoranti:/pranzo|cena|colazione|ristorant|trattoria|pizzeria|\bbar\b|caffe|aperitiv/, svago:/hotel|albergo|b&b|bnb|airbnb|pernott/, trasporti:/taxi|treno|autostrad|pedagg|telepass|parchegg|aereo|volo|metro|bus\b|noleggio/, carburante:/benzina|gasolio|diesel|carburante|rifornim|\bpieno\b|gpl|metano/, alimentari:/supermercat|alimentari|spesa al/, salute:/farmacia|medic/, shopping:/vestiti|abbigliamento|scarpe/, veicoli:/officina|meccanico|gomme|tagliando/, abbonamenti:/abbonament/, tasse:/tasse|f24|multa/};
+  for(const k in W) if(W[k].test(q)&&CATS[k]) return k; return "altro"; }
+/* tratta "matera-bari", "da matera a bari", "matera bari" */
+function asRoute(q){
+  let m=q.match(/\b([a-z][a-z ]{1,30}?)\s*(?:-|–|→|>)\s*([a-z][a-z ]{1,30}?)(?=\s+\d|\s+a\/?r\b|\s+andata|\s+con\b|\s+il\b|\s+e\b|\s*$|,)/);
+  if(m) return {da:asCap(m[1].replace(/^(tappa|tratta|percorso|aggiungi|aggiungimi|inserisci|da)\s+/g,"").replace(/^(tappa|tratta|percorso)\s+/,"")),a:asCap(m[2])};
+  m=q.match(/\bda\s+([a-z][a-z ]{1,30}?)\s+a\s+([a-z][a-z ]{1,30}?)(?=\s+\d|\s+a\/?r\b|\s+andata|\s+con\b|\s+il\b|\s+e\b|\s*$|,)/);
+  if(m) return {da:asCap(m[1]),a:asCap(m[2])};
+  return null;
+}
+const AS_VERB="(?:aggiungi|aggiungimi|aggiungere|crea|creami|creare|fai|fammi|fare|prepara|preparami|genera|esporta|segna|segnami|registra|metti|inserisci|nuov[oa])";
+function asSplit(q){ return q.split(new RegExp("\\s*(?:,|;|\\be poi\\b|\\bpoi\\b|\\be\\b|\\bed\\b)\\s*(?="+AS_VERB+"\\b)")).map(x=>x.trim()).filter(Boolean); }
+function asPlan(qRaw){
+  const q=asN(qRaw); if(!new RegExp("\\b"+AS_VERB+"\\b").test(q)) return null;
+  const segs=asSplit(q), plan=[]; let lastTrip=null;
+  for(const s of segs){
+    if(/\b(viaggio|trasferta)\b/.test(s) && /\b(crea|creami|nuov[oa]|aggiungi|inserisci|registra|segna|metti)\b/.test(s) && !/\bnota spese\b/.test(s)){
+      const d=asDates(s)||{dal:todayStr(),al:todayStr()};
+      let rest=s.replace(new RegExp("\\b"+AS_VERB+"\\b","g")," ").replace(/\b(un|una|il|lo|la)\b/g," ").replace(/\b(viaggio|trasferta)( di lavoro)?\b/g," ");
+      let motivo="", cliente=""; let mm=rest.match(/\b(?:motivo|per)\s+(fiera|incontro|riunione|cantiere|cliente|fornitore|corso|consegna|sopralluogo|meeting)\b(.*)$/); if(mm){ motivo=asCap((mm[1]+mm[2]).replace(/\s+/g," ").trim()).replace(/^(\p{L})/u,c=>c.toUpperCase()); rest=rest.replace(mm[0]," "); }
+      mm=rest.match(/\bcliente\s+([a-z0-9 ]{2,30})/); if(mm){ cliente=asCap(mm[1].trim()); rest=rest.replace(mm[0]," "); }
+      if(d.raw) rest=rest.replace(d.raw," ");
+      rest=rest.replace(/\b(dal|al|a|ad|per|in|di|del|della|con|nel)\b/g," ").replace(/\b20\d\d\b/g," ").replace(/\s+/g," ").trim();
+      const luogo=asCap(rest.split(" ").slice(0,3).join(" "));
+      const work=state.veicoli.find(x=>x.lavoro);
+      const t={nome:luogo||"Viaggio", luogo, dal:d.dal, al:d.al, motivo, cliente, veicoloId:work?work.id:"", tariffa:work?vehTar(work,d.dal.slice(0,4)):0, anticipo:0, note:"", tratte:[]};
+      const it={type:"trip", data:t}; plan.push(it); lastTrip=it; continue;
+    }
+    if(/\b(tappa|tratta|percorso)\b/.test(s) || (asKm(s) && asRoute(s))){
+      const r=asRoute(s)||{da:"",a:""}; let km=asKm(s); const ar=/a\/?r\b|andata e ritorno|andata ritorno/.test(s);
+      if(!km && r.da && r.a){ const pn=percorsiNoti().m[asN(r.da)+"|"+asN(r.a)]; if(pn) km=pn; }
+      const d=asDates(s); const v=asVeh(s);
+      let target=lastTrip; if(!target){ const dd=d?d.dal:null; const tr=state.viaggi.slice().sort((a,b)=>String(b.dal).localeCompare(String(a.dal))).find(x=>!dd||(dd>=x.dal&&dd<=(x.al||x.dal)))||state.viaggi.slice().sort((a,b)=>String(b.dal).localeCompare(String(a.dal)))[0]; if(tr) target={type:"existing", trip:tr}; }
+      plan.push({type:"leg", data:{data:d?d.dal:"", da:r.da, a:r.a, km:km||0, ar}, veicolo:v, target}); continue;
+    }
+    if(/\bnota spese\b|\brimborso spese\b/.test(s)){
+      let which=null, label="";
+      const yy=(s.match(/\b(20\d\d)\b/)||[])[1]; const mi=AS_MESI.findIndex(m=>new RegExp("\\b"+m+"\\b").test(s));
+      if(lastTrip && !/\b(mese|anno|20\d\d)\b/.test(s) && mi<0){ which={trip:lastTrip}; }
+      else if(mi>=0){ const y=yy?+yy:asGuessYear(mi,1); which={mese:asYmd(y,mi,1).slice(0,7)}; label=asCap(AS_MESI[mi])+" "+y; }
+      else if(yy||/\banno\b/.test(s)){ const y=yy||String(new Date().getFullYear()); which={anno:y}; label="Anno "+y; }
+      else if(/mese scorso|scorso mese/.test(s)){ const t=new Date(); const dt=new Date(t.getFullYear(),t.getMonth()-1,1); which={mese:ymd(dt).slice(0,7)}; label=asCap(AS_MESI[dt.getMonth()])+" "+dt.getFullYear(); }
+      else if(/questo mese/.test(s)){ which={mese:curMonth()}; label=asCap(AS_MESI[new Date().getMonth()])+" "+new Date().getFullYear(); }
+      else { const nm=state.viaggi.find(x=>x.nome&&s.includes(asN(x.nome))); const tr=nm||state.viaggi.slice().sort((a,b)=>String(b.dal).localeCompare(String(a.dal)))[0]; if(tr) which={existing:tr}; }
+      plan.push({type:"nota", which, label}); continue;
+    }
+    if(/\b(entrata|incasso|stipendio|fattura incassata)\b/.test(s) && /\b(aggiungi|registra|segna|inserisci|metti)\b/.test(s)){
+      const imp=asAmount(s)||((s.match(/\b(\d+(?:[.,]\d{1,2})?)\b/)||[])[1]?parseFloat(s.match(/\b(\d+(?:[.,]\d{1,2})?)\b/)[1].replace(",",".")):0); const d=asDates(s);
+      plan.push({type:"income", data:{importo:imp, data:d?d.dal:todayStr(), fonte:/stipendio/.test(s)?"stipendio":"altro", descrizione:asCap(s.replace(new RegExp("\\b"+AS_VERB+"\\b","g"),"").replace(/\b(un|una|entrata|di|da|euro|€)\b/g," ").replace(/\d+([.,]\d+)?/g," ").replace(/\s+/g," ").trim()).slice(0,60), note:""}}); continue;
+    }
+    if(/\b(spesa|scontrino|pagato|pagamento|costo)\b/.test(s) || asAmount(s)){
+      const imp=asAmount(s)||((s.match(/\b(\d+(?:[.,]\d{1,2})?)\b/)||[])[1]?parseFloat(s.match(/\b(\d+(?:[.,]\d{1,2})?)\b/)[1].replace(",",".")):0);
+      const d=asDates(s); const pag=asPag(s); const cat=asCat(s);
+      let citta=""; const cm=qRaw.match(/\b(?:a|ad|in)\s+([A-ZÀ-Ý][\wà-ÿ']+(?:\s+[A-ZÀ-Ý][\wà-ÿ']+)?)/); if(cm) citta=cm[1];
+      let desc=s.replace(new RegExp("\\b"+AS_VERB+"\\b","g")," ").replace(/\b(una|un|la|il|spesa|scontrino|di|da|per|euro|eur|€|pagat[oa] con|con|carta aziendale|aziendale|carta|contanti|bancomat)\b/g," ").replace(/\d+([.,]\d+)?\s*(€|euro)?/g," ");
+      if(d&&d.raw) desc=desc.replace(d.raw," "); if(citta) desc=desc.replace(new RegExp("\\b(a|ad|in) "+asN(citta)+"\\b")," ");
+      desc=desc.replace(new RegExp("\\b(ieri|oggi|altro|a|ad|in|il|del|nel|"+AS_MESI.join("|")+")\\b","g")," ").replace(/\b20\d\d\b/g," ").replace(/\s+/g," ").trim();
+      plan.push({type:"expense", data:{importo:imp, data:d?d.dal:todayStr(), negozio:asCap(desc).slice(0,60)||CATS[cat], categoria:cat, citta, pagamento:pag, iva:0, voci:[], note:"", origine:"assistente", stato:"ok", creato:new Date().toISOString(), fotoId:null}}); continue;
+    }
+  }
+  if(!plan.length) return null;
+  // tappe senza veicolo/tariffa: usa quelli del viaggio
+  plan.filter(p=>p.type==="leg"&&p.target&&p.target.type==="trip"&&p.veicolo).forEach(p=>{ const t=p.target.data; t.veicoloId=p.veicolo.id; t.tariffa=vehTar(p.veicolo,t.dal.slice(0,4))||t.tariffa; });
+  plan.filter(p=>p.type==="leg"&&!p.data.data&&p.target).forEach(p=>{ p.data.data=p.target.type==="trip"?p.target.data.dal:p.target.trip.dal; });
+  plan.filter(p=>p.type==="nota"&&!p.which&&lastTrip).forEach(p=>p.which={trip:lastTrip});
+  return plan;
+}
+function asPlanText(plan){
+  const L=[];
+  plan.forEach(p=>{
+    if(p.type==="trip"){ const t=p.data; const v=veicolo(t.veicoloId); L.push("**Nuovo viaggio** “"+t.nome+"” "+tripLabel(t)+(t.motivo?" · "+t.motivo:"")+(t.cliente?" · cliente "+t.cliente:"")+(v?" · "+v.nome+(t.tariffa?" "+fmtN(t.tariffa,4).replace(/0{1,2}$/,"")+" €/km":" (manca la tariffa ACI)"):"")); }
+    if(p.type==="leg"){ const d=p.data; const tn=p.target?(p.target.type==="trip"?"nel nuovo viaggio":"nel viaggio “"+(p.target.trip.nome||"")+"”"):"(nessun viaggio: creane uno)"; L.push("**Tappa** "+(d.da||"?")+" → "+(d.a||"?")+" · "+(d.km?fmtN(d.km,0)+" km":"km da inserire")+(d.ar?" A/R ("+fmtN(d.km*2,0)+" km)":"")+(d.data?" · "+fmtDate(d.data):"")+" "+tn); }
+    if(p.type==="expense"){ const d=p.data; L.push("**Spesa** "+(d.importo?eur2(d.importo):"importo da inserire")+" · "+d.negozio+" · "+catLabel(d.categoria)+" · "+fmtDate(d.data)+(d.citta?" · "+d.citta:"")+(d.pagamento?" · "+PAGAMENTI[d.pagamento]:"")); }
+    if(p.type==="income"){ const d=p.data; L.push("**Entrata** "+(d.importo?eur2(d.importo):"importo da inserire")+" · "+(d.descrizione||FONTI[d.fonte]||"")+" · "+fmtDate(d.data)); }
+    if(p.type==="nota"){ const w=p.which; L.push("**Nota spese PDF** "+(!w?"(non trovo il viaggio o il periodo)":w.trip?"del nuovo viaggio":w.existing?"del viaggio “"+(w.existing.nome||"")+"”":p.label)); }
+  });
+  return "Ecco cosa faccio, controlla e conferma:\n"+L.map(x=>"- "+x).join("\n");
+}
+async function asRun(btn){
+  const plan=state.ask.plan; if(!plan) return; btn.disabled=true; const done=[];
+  try{
+    for(const p of plan){
+      if(p.type==="trip"){ const t=p.data; t.creato=new Date().toISOString(); plan.filter(x=>x.type==="leg"&&x.target===p).forEach(x=>t.tratte.push(x.data)); if(!t.tratte.length) delete t.tratte; const ref=await db.collection("viaggi").add(t); p.id=ref&&ref.id; t.id=p.id; done.push("viaggio “"+t.nome+"”"); }
+      if(p.type==="leg" && p.target && p.target.type==="existing"){ const tr=p.target.trip; const tratte=(tr.tratte||[]).concat([p.data]); const upd={tratte}; if(p.veicolo){ upd.veicoloId=p.veicolo.id; if(!tr.tariffa) upd.tariffa=vehTar(p.veicolo,String(tr.dal).slice(0,4)); } await db.collection("viaggi").doc(tr.id).update(upd); Object.assign(tr,upd); done.push("tappa "+p.data.da+" → "+p.data.a); }
+      if(p.type==="expense"){ if(!p.data.importo){ done.push("spesa saltata (manca l’importo)"); continue; } await db.collection("spese").add(p.data); done.push("spesa "+eur2(p.data.importo)); }
+      if(p.type==="income"){ if(!p.data.importo){ done.push("entrata saltata (manca l’importo)"); continue; } p.data.creato=new Date().toISOString(); await db.collection("entrate").add(p.data); done.push("entrata "+eur2(p.data.importo)); }
+    }
+    await new Promise(r=>setTimeout(r,400));
+    for(const p of plan){ if(p.type!=="nota"||!p.which) continue; const w=p.which;
+      if(w.trip){ const t=state.viaggi.find(x=>x.id===w.trip.id)||w.trip.data; await exportNota(btn,[t]); }
+      else if(w.existing){ await exportNota(btn,[state.viaggi.find(x=>x.id===w.existing.id)||w.existing]); }
+      else if(w.mese){ const ts=state.viaggi.filter(x=>String(x.dal).slice(0,7)===w.mese); if(ts.length) await exportNota(btn,ts,p.label); else done.push("nessun viaggio in "+p.label); }
+      else if(w.anno){ const ts=state.viaggi.filter(x=>String(x.dal).slice(0,4)===w.anno); if(ts.length) await exportNota(btn,ts,p.label); else done.push("nessun viaggio nel "+w.anno); }
+      done.push("nota spese pronta"); }
+    state.ask.plan=null; state.ask.a="Fatto: "+done.join(", ")+".";
+  }catch(e){ console.error(e); state.ask.a="Qualcosa non è andato: "+(done.length?"ho fatto "+done.join(", ")+", poi mi sono fermato.":"non ho salvato niente."); state.ask.plan=null; }
+  render(); asSpeak(state.ask.a);
+}
+/* domande complesse */
+function asSum(list){ return list.reduce((x,s)=>x+(+s.importo||0),0); }
+function asIn(p){ return s=>s.data>=p.da&&s.data<=p.a; }
+function asAdvanced(qRaw){
+  const q=" "+asN(qRaw)+" "; const P=assistant.period.bind(assistant), F=assistant.filters.bind(assistant);
+  // rimborsi / viaggi di lavoro
+  if(/rimbors|nota spese|trasfert|viagg[io] di lavoro|km (di|per) lavoro|chilometri .*lavoro|quanti km/.test(q) && !/\b(fai|fammi|crea|prepara|genera)\b/.test(q)){
+    const p=P(q)||{da:new Date().getFullYear()+"-01-01",a:new Date().getFullYear()+"-12-31",label:"nel "+new Date().getFullYear()};
+    const ts=state.viaggi.filter(t=>t.dal>=p.da&&t.dal<=p.a); if(!ts.length) return "Non trovo viaggi di lavoro "+p.label+".";
+    const km=ts.reduce((x,t)=>x+tripKm(t),0), ke=ts.reduce((x,t)=>x+tripKmEur(t),0), sp=ts.reduce((x,t)=>x+tripConti(t).tot,0), rb=ts.reduce((x,t)=>x+tripConti(t).rimb,0);
+    return "**"+ts.length+" viaggi** "+p.label+": **"+fmtN(km,0)+" km** ("+eur2(ke)+" di rimborso km) e "+eur2(sp)+" di spese rimborsabili.\nTotale da farti rimborsare: **"+eur2(rb)+"**.\n"+ts.sort((a,b)=>b.dal.localeCompare(a.dal)).slice(0,5).map(t=>"- "+(t.nome||"Viaggio")+" · "+tripLabel(t)+" · "+eur2(tripConti(t).rimb)).join("\n");
+  }
+  // confronti
+  if(/confront|rispetto a|rispetto al|paragon|\bvs\b|\bcontro\b|differenza tra/.test(q)){
+    const parts=q.split(/rispetto (?:a|al|allo|alla|ad)|\bvs\b|\bcontro\b|\bcon\b|\be\b/).map(x=>x.trim()).filter(Boolean);
+    let p1=null,p2=null,i1=-1; parts.forEach((x,i)=>{ const pp=P(" "+x+" "); if(pp){ if(!p1){ p1=pp; i1=i; } else if(!p2&&pp.da!==p1.da){ p2=pp; } } });
+    if(p1&&!p2&&i1>0){ p2=p1; const T=new Date(todayStr()+"T12:00"); const len=(new Date(p2.a+"T12:00")-new Date(p2.da+"T12:00"))/864e5+1; p1=len>=360?{da:T.getFullYear()+"-01-01",a:todayStr(),label:"nel "+T.getFullYear()}:len>=28?{da:ymd(new Date(T.getFullYear(),T.getMonth(),1)),a:todayStr(),label:"questo mese"}:{da:todayStr(),a:todayStr(),label:"oggi"}; }
+    if(p1&&!p2){ const d1=new Date(p1.da+"T12:00"), d2=new Date(p1.a+"T12:00"); const len=Math.round((d2-d1)/864e5)+1; if(len>=360){ p2={da:(+p1.da.slice(0,4)-1)+p1.da.slice(4),a:(+p1.a.slice(0,4)-1)+p1.a.slice(4),label:"nel "+(+p1.da.slice(0,4)-1)}; } else { const e=new Date(d1); e.setDate(e.getDate()-1); const s=new Date(e); s.setDate(s.getDate()-len+1); if(len>=28&&len<=31){ s.setTime(new Date(e.getFullYear(),e.getMonth(),1).getTime()); } p2={da:ymd(s),a:ymd(e),label:"nel periodo prima"}; } }
+    if(p1&&p2){ const f=F(q); const L=speseReali().filter(s=>(!f.cat||s.categoria===f.cat)&&(!f.citta||asN(s.citta)===f.citta)&&(!f.veicolo||s.veicoloId===f.veicolo.id));
+      const a=L.filter(asIn(p1)), b=L.filter(asIn(p2)); const ta=asSum(a), tb=asSum(b), d=ta-tb;
+      let out=(f.cat?catLabel(f.cat)+": ":"")+"**"+eur2(ta)+"** "+p1.label+" contro **"+eur2(tb)+"** "+p2.label+" → "+(d>=0?"**+":"**")+eur2(d)+"**"+(tb?" ("+(d>=0?"+":"")+Math.round(100*d/tb)+"%)":"")+".";
+      if(!f.cat){ const by=(l)=>{ const o={}; l.forEach(s=>o[s.categoria||"altro"]=(o[s.categoria||"altro"]||0)+(+s.importo||0)); return o; }; const A=by(a), B=by(b); const ks=[...new Set(Object.keys(A).concat(Object.keys(B)))].map(k=>[k,(A[k]||0)-(B[k]||0)]).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).slice(0,3).filter(x=>Math.abs(x[1])>=1);
+        if(ks.length) out+="\nLe differenze più grandi:\n"+ks.map(([k,v])=>"- "+catLabel(k)+": "+(v>=0?"+":"")+eur2(v)).join("\n"); }
+      return out; }
+  }
+  // estero / nazioni
+  const paesi=[...new Set(speseReali().map(s=>s.paese).filter(x=>x&&asN(x)!=="italia"))];
+  const pz=paesi.find(x=>q.includes(" "+asN(x)+" "));
+  if(/\bestero\b|fuori italia|nazion|paesi\b/.test(q)||pz){
+    const p=P(q)||{da:"0000",a:"9999",label:"in totale"}; const f=F(q);
+    const L=speseReali().filter(asIn(p)).filter(s=>asN(s.paese||"Italia")!=="italia").filter(s=>!pz||s.paese===pz).filter(s=>!f.cat||s.categoria===f.cat);
+    if(!L.length) return "Non trovo spese all’estero "+p.label+".";
+    const by={}; L.forEach(s=>by[s.paese]=(by[s.paese]||0)+(+s.importo||0));
+    return "All’estero"+(pz?" ("+pz+")":"")+(f.cat?" per "+catLabel(f.cat).toLowerCase():"")+" hai speso **"+eur2(asSum(L))+"** "+p.label+" ("+L.length+(L.length===1?" spesa":" spese")+", già convertite in euro).\n"+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>"- "+k+": "+eur2(v)).join("\n");
+  }
+  return null;
+}
+/* voce */
+function asVoceOn(){ try{ return localStorage.getItem("mk-voce")==="1"; }catch(_){ return false; } }
+function asSpeak(t){ if(!asVoceOn()||!("speechSynthesis" in window)||!t) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(String(t).replace(/\*\*/g,"").replace(/^- /gm,"").replace(/→/g," verso ").replace(/€/g," euro").slice(0,600)); u.lang="it-IT"; const v=speechSynthesis.getVoices().find(x=>/^it/i.test(x.lang)); if(v) u.voice=v; speechSynthesis.speak(u); }catch(_){} }
+function askNow(){
+  const q=String(state.ask.q||"").trim(); if(!q){ document.getElementById("askQ")?.focus(); return; }
+  if(!assistant){ state.ask.err="L’assistente non è pronto, riprova tra un attimo."; render(); return; }
+  if(micOn){ try{ caps.dictation.stop(); }catch(_){} }
+  state.ask.err=""; state.ask.plan=null;
+  try{ const plan=asPlan(q); if(plan){ state.ask.plan=plan; state.ask.a=asPlanText(plan); } else state.ask.a=asAdvanced(q)||assistant.answer(q); }
+  catch(e){ console.error(e); state.ask.err="Non sono riuscito a capire. Prova a dirlo in un altro modo."; }
+  state.ask.busy=false; render(); if(!state.ask.plan) asSpeak(state.ask.a); else asSpeak("Controlla e conferma.");
+}
+const ASK_CHIPS2=["Crea viaggio Milano dal 3 al 5 dicembre, aggiungi tappa Potenza-Milano A/R","Aggiungi spesa 25 € pranzo a Milano ieri con carta aziendale","Fammi la nota spese di novembre","Quanto devo farmi rimborsare quest’anno?","Confronta novembre con ottobre","Quanto ho speso quest’anno?"];
+function askCard(){
+  const a=state.ask;
+  const mic='<button type="button" class="mic'+(micOn?' on':'')+'" data-action="ask-mic" aria-label="'+(micOn?'Ferma la dettatura':'Parla')+'"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>';
+  const voce='<button type="button" class="mic voce'+(asVoceOn()?' on':'')+'" data-action="ask-voce" aria-pressed="'+asVoceOn()+'" aria-label="Leggi le risposte ad alta voce"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/>'+(asVoceOn()?'<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>':'<path d="M16 9l5 6M21 9l-5 6"/>')+'</svg></button>';
+  return '<div class="ask"><div class="ask-row"><label class="sr" for="askQ">Chiedi o dai un comando</label><input id="askQ" type="text" placeholder="Chiedi o di’ cosa fare…" value="'+esc(a.q)+'" autocomplete="off" enterkeyhint="send">'+mic+voce+
+   '<button type="button" class="btn primary" data-action="ask-go">Vai</button></div>'+
+   (a.a||a.err?'<div class="ask-ans" id="askA" aria-live="polite">'+(a.err?'<span style="color:var(--danger)">'+esc(a.err)+'</span>':fmtAnswer(a.a))+
+     (a.plan?'<div class="ask-plan"><button class="btn primary" type="button" data-action="ask-ok">Conferma</button><button class="btn" type="button" data-action="ask-clear">Annulla</button></div>':(a.a?'<div><button class="btn sm" type="button" data-action="ask-clear">Nuova domanda</button></div>':''))+'</div>'
+   :'<div class="ask-chips">'+ASK_CHIPS2.map(q=>'<button type="button" class="chipbtn" data-action="ask-chip" data-q="'+esc(q)+'">'+esc(q)+'</button>').join("")+'</div>')+'</div>';
+}
+function toggleMic(){
+  const d=caps.dictation;
+  if(!d){ const el=document.getElementById("askQ"); if(el) el.focus(); toast("Tocca il microfono della tastiera e parla"); return; }
+  if(micOn){ d.stop().catch(()=>{}); return; }
+  micBase=""; state.ask.q=""; const el=document.getElementById("askQ"); if(el) el.value="";
+  d.start().catch(()=>{ micOn=false; const b=document.querySelector(".mic"); if(b) b.classList.remove("on"); if(el) el.focus(); toast("Il microfono dell’app non è disponibile: usa quello della tastiera"); });
+  micOn=true; const b=document.querySelector(".mic"); if(b) b.classList.add("on");
+}
+function askAction(a,b){
+  if(a==="ask-ok"){ asRun(b); return true; }
+  if(a==="ask-voce"){ try{ localStorage.setItem("mk-voce",asVoceOn()?"0":"1"); }catch(_){} if(asVoceOn()){ asSpeak("Ok, ti leggo le risposte."); } else { try{ speechSynthesis.cancel(); }catch(_){} } render(); return true; }
+  return false;
 }
 
 /* ---------- SPESE ---------- */
@@ -2214,7 +2413,8 @@ document.addEventListener("click", e=>{
   if(a==="ask-chip"){ state.ask.q=b.dataset.q; askNow(); return; }
   if(a==="ask-go"){ const el=document.getElementById("askQ"); state.ask.q=el?el.value:state.ask.q; askNow(); return; }
   if(a==="ask-mic"){ toggleMic(); return; }
-  if(a==="ask-clear"){ state.ask={q:"",a:"",busy:false,err:""}; render(); return; }
+  if(askAction(a,b)) return;
+  if(a==="ask-clear"){ state.ask={q:"",a:"",busy:false,err:"",plan:null}; try{ speechSynthesis.cancel(); }catch(_){} render(); return; }
   if(a==="go-budget"){ setTab("analisi","budget"); return; }
   if(a==="add-km"){ openExpense(b.dataset.id, "e-km"); return; }
   if(a==="export-fisco-xlsx"){ exportFiscoXlsx(b); return; }

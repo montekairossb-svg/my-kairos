@@ -110,16 +110,17 @@ async function setBadge(n){ try{ if(navigator.setAppBadge){ if(n) await navigato
 /* ---------- dettatura (riconoscimento vocale del dispositivo) ---------- */
 function makeDictation(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR) return null;
-  let rec=null; const h={partial:()=>{},final:()=>{},state:()=>{}};
+  let rec=null, quiet=null; const h={partial:()=>{},final:()=>{},state:()=>{}};
+  const arm=()=>{ clearTimeout(quiet); quiet=setTimeout(()=>{ try{ rec&&rec.stop(); }catch(_){} },2200); };
   return {
     onPartial:f=>h.partial=f, onFinal:f=>h.final=f, onState:f=>h.state=f,
-    start: async()=>{ rec=new SR(); rec.lang="it-IT"; rec.interimResults=true; rec.continuous=false;
-      rec.onstart=()=>h.state({state:"listening"});
-      rec.onresult=e=>{ let fin="", part=""; for(let i=e.resultIndex;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else part+=t; } if(part) h.partial({text:part}); if(fin) h.final({text:fin}); };
-      rec.onerror=e=>{ h.state({state:"idle"}); };
-      rec.onend=()=>h.state({state:"idle"});
-      rec.start(); },
-    stop: async()=>{ try{ rec&&rec.stop(); }catch(_){} }
+    start: ()=>new Promise((ok,ko)=>{ try{ rec=new SR(); }catch(e){ ko(e); return; } rec.lang="it-IT"; rec.interimResults=true; rec.continuous=true; rec.maxAlternatives=1;
+      rec.onstart=()=>{ h.state({state:"listening"}); arm(); ok(); };
+      rec.onresult=e=>{ let fin="", part=""; for(let i=e.resultIndex;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else part+=t; } if(part) h.partial({text:part}); if(fin) h.final({text:fin}); arm(); };
+      rec.onerror=e=>{ clearTimeout(quiet); h.state({state:"idle"}); if(e&&/not-allowed|service-not-allowed|audio-capture|network/.test(e.error)) ko({code:"not_granted",error:e.error}); };
+      rec.onend=()=>{ clearTimeout(quiet); h.state({state:"idle"}); };
+      try{ rec.start(); }catch(e){ ko(e); } }),
+    stop: async()=>{ clearTimeout(quiet); try{ rec&&rec.stop(); }catch(_){} }
   };
 }
 
