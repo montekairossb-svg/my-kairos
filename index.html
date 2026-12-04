@@ -708,6 +708,46 @@ dialog{max-width:calc(100vw - 16px)!important;overflow-x:hidden}
 }
 /* logo sotto la barra di stato dell'iPhone: la testata parte dopo l'area sicura */
 .hero{margin-top:0!important;padding-top:env(safe-area-inset-top,0px)!important}
+/* scontrini e viaggi */
+.sc-top{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.sc-top input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.sc-n{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.sc-month{margin-bottom:16px}
+.sc-month h3{font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.sc-month h3 small{letter-spacing:0;text-transform:none;color:var(--muted);font-weight:500}
+.sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.sc{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);text-align:left;padding:0;color:var(--ink);display:flex;flex-direction:column;min-width:0}
+.sc .ph{aspect-ratio:4/5;background:var(--surface-2);display:grid;place-items:center;color:var(--muted);overflow:hidden;position:relative}
+.sc .ph img{width:100%;height:100%;object-fit:cover}
+.sc-warn{position:absolute;left:6px;top:6px;background:var(--gold);color:#000;font-size:10px;font-weight:600;border-radius:99px;padding:2px 7px}
+.sc .cap{padding:8px 10px;display:flex;flex-direction:column;gap:1px;font-size:12.5px;min-width:0}
+.sc .cap b{font-size:15px}
+.sc .cap span,.sc .cap small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc .cap small{color:var(--muted);font-size:11.5px}
+.cal{padding:12px!important;margin-bottom:14px}
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.cal-head b{font-family:var(--f-display);font-weight:500}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-dow{font-size:10.5px;color:var(--muted);text-align:center;font-weight:600;padding:2px 0}
+.cal-d{aspect-ratio:1;border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;border-radius:10px;position:relative;padding:0}
+.cal-d.today{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.cal-d.on{background:color-mix(in srgb,var(--gold) 45%,transparent);border-radius:0}
+.cal-d.on.st{border-radius:10px 0 0 10px}.cal-d.on.en{border-radius:0 10px 10px 0}.cal-d.on.st.en{border-radius:10px}
+.cal-d i{position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--accent)}
+.cal-hint{font-size:11.5px;color:var(--muted);margin:8px 0 0;text-align:center}
+.trips{display:flex;flex-direction:column;gap:10px}
+.trip{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px}
+.trip-main{display:flex;flex-direction:column;min-width:0;cursor:pointer}
+.trip-main b{font-size:15.5px}
+.trip-main span{font-size:12.5px;color:var(--muted)}
+.trip-tot{text-align:right;display:flex;flex-direction:column}
+.trip-tot b{font-size:17px}.trip-tot small{font-size:11.5px;color:var(--muted)}
+.trip-acts{grid-column:1/-1;display:flex;gap:8px}
+.trip-acts .btn{flex:1;justify-content:center}
+@media (max-width:560px){
+  .subtabs .subtab{padding:7px 2px!important;font-size:12.5px!important}
+  .sc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 
 </style>
 
@@ -766,6 +806,7 @@ dialog{max-width:calc(100vw - 16px)!important;overflow-x:hidden}
 <dialog id="dlgDone"></dialog>
 <dialog id="dlgExpense" class="wide"></dialog>
 <dialog id="dlgIncome"></dialog>
+<dialog id="dlgTrip"></dialog>
 <dialog id="dlgSettings" class="wide"></dialog>
 <input type="file" id="fileRestore" accept="application/json,.json" class="sr" tabindex="-1" aria-hidden="true">
 <div class="drop" id="drop" hidden>Lascia qui gli scontrini</div>
@@ -820,8 +861,8 @@ const icon = (k,w,h)=> (ICONS[k]||ICONS.altro).replace('width="W"','width="'+w+'
 
 function curMonthInit(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
 const state = {
-  veicoli:[], scadenze:[], storico:[], spese:[], entrate:[], budget:[],
-  loaded:{veicoli:false,scadenze:false,storico:false,spese:false,entrate:false,budget:false},
+  veicoli:[], scadenze:[], storico:[], spese:[], entrate:[], budget:[], viaggi:[],
+  loaded:{veicoli:false,scadenze:false,storico:false,spese:false,entrate:false,budget:false,viaggi:false},
   tab:"home", sub:{movimenti:"spese", analisi:"budget"}, bm:curMonthInit(), fiscoAnno:new Date().getFullYear()-(new Date().getMonth()<6?1:0), ask:{q:"",a:"",busy:false,err:""}, filtro:"tutte", veicoloFiltro:"tutti", ambitoFiltro:"tutti",
   sf:{periodo:"mese", da:"", a:"", citta:"", prov:"", centro:"", km:25, cat:"", q:""},
   ef:{anno:new Date().getFullYear()},
@@ -1011,7 +1052,7 @@ function last6(list, f){ const now=new Date(), out=[]; for(let i=5;i>=0;i--){ co
 
 /* ---------- tabs ---------- */
 const TABS=["home","scadenze","movimenti","garage","analisi"];
-const ALIAS={riepilogo:["home"], spese:["movimenti","spese"], entrate:["movimenti","entrate"], budget:["analisi","budget"], fisco:["analisi","fisco"], dichiarazione:["analisi","fisco"]};
+const ALIAS={riepilogo:["home"], spese:["movimenti","spese"], entrate:["movimenti","entrate"], scontrini:["movimenti","scontrini"], viaggi:["movimenti","viaggi"], budget:["analisi","budget"], fisco:["analisi","fisco"], dichiarazione:["analisi","fisco"]};
 const isSpese=()=>state.tab==="movimenti"&&state.sub.movimenti==="spese";
 function subTabs(tab, items){ return '<div class="subtabs" role="tablist">'+items.map(([k,l])=>'<button type="button" role="tab" class="subtab" data-action="sub" data-t="'+tab+'" data-v="'+k+'" aria-selected="'+(state.sub[tab]===k)+'">'+esc(l)+'</button>').join("")+'</div>'; }
 const TAB_META={
@@ -1040,7 +1081,7 @@ function render(){
   const v=document.getElementById("view");
   if(!db){ v.innerHTML = '<div class="empty"><h3>Archivio non disponibile</h3><p>Il browser non permette di salvare dati. Su iPhone apri My Kairos da Safari o dall’icona sulla schermata Home, non in navigazione privata.</p></div>'; return; }
   if(!allLoaded()){ v.innerHTML='<div class="loading">Accendo il cruscotto…</div>'; return; }
-  const fn={home:viewRiepilogo, scadenze:viewScadenze, garage:viewGarage, movimenti:()=>state.sub.movimenti==="entrate"?viewEntrate():viewSpese(), analisi:()=>state.sub.analisi==="fisco"?viewFisco():viewBudget()}[state.tab]||viewRiepilogo;
+  const fn={home:viewRiepilogo, scadenze:viewScadenze, garage:viewGarage, movimenti:()=>({entrate:viewEntrate,scontrini:viewScontrini,viaggi:viewViaggi}[state.sub.movimenti]||viewSpese)(), analisi:()=>state.sub.analisi==="fisco"?viewFisco():viewBudget()}[state.tab]||viewRiepilogo;
   v.innerHTML = fn();
   if(isSpese()) renderSpeseResults();
   if(state.tab==="home") wireAsk();
@@ -1108,6 +1149,76 @@ function viewRiepilogo(){
 }
 function rcCard(s){
   return '<button type="button" class="rc" data-action="open-expense" data-id="'+esc(s.id)+'"><div class="ph">'+(s.fotoId?'<img loading="lazy" alt="" src="'+esc(assetUrl(s.fotoId))+'">':RECEIPT_ICON)+'</div><div class="cap"><b class="num">'+esc(eur(s.importo))+'</b><span>'+esc(s.negozio||catLabel(s.categoria))+'</span></div></button>';
+}
+
+/* ---------- SCONTRINI e VIAGGI (2026-12-04) ---------- */
+function movSubTabs(){ return subTabs("movimenti",[["spese","Spese"],["scontrini","Scontrini"],["viaggi","Viaggi"],["entrate","Entrate"]]); }
+function viewScontrini(){
+  const q=norm(state.scQ||"");
+  const all=speseReali().filter(s=>s.fotoId||s.origine==="ocr"||s.origine==="scontrino").sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const list=q?all.filter(s=>norm([s.negozio,s.citta,s.categoria&&catLabel(s.categoria),s.note,(s.voci||[]).map(v=>v.descrizione||v.nome||"").join(" ")].join(" ")).includes(q)):all;
+  let html=movSubTabs()+'<div class="section-head"><div><h2>Scontrini</h2></div><div class="acts"><button class="btn primary" type="button" data-action="scan">'+'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scatta</button></div></div>';
+  if(!all.length) return html+'<div class="empty"><div>'+RECEIPT_ICON+'</div><h3>Nessuno scontrino</h3><p>Le foto degli scontrini compaiono qui. Toccane uno per vedere i dati letti.</p><button class="btn primary" type="button" data-action="scan">Fotografa uno scontrino</button></div>';
+  html+='<div class="sc-top"><label for="scQ" class="sr">Cerca</label><input type="search" id="scQ" placeholder="Cerca negozio, città…" value="'+esc(state.scQ||"")+'"><span class="sc-n">'+list.length+' · '+esc(eur(sum(list,s=>s.importo)))+'</span></div>';
+  const groups={}; list.forEach(s=>{ const k=String(s.data||"").slice(0,7)||"senza data"; (groups[k]=groups[k]||[]).push(s); });
+  Object.keys(groups).forEach(k=>{ const g=groups[k]; const [yy,mm]=k.split("-");
+    html+='<div class="sc-month"><h3>'+(mm?esc(MESI_L[+mm-1]+" "+yy):"Senza data")+' <small>'+g.length+' · '+esc(eur(sum(g,s=>s.importo)))+'</small></h3><div class="sc-grid">'+g.map(s=>
+      '<button type="button" class="sc" data-action="open-expense" data-id="'+esc(s.id)+'"><div class="ph">'+(s.fotoId?'<img loading="lazy" alt="" src="'+esc(assetUrl(s.fotoId))+'">':RECEIPT_ICON)+(s.stato==="da_verificare"?'<span class="sc-warn">da controllare</span>':'')+'</div><div class="cap"><b class="num">'+esc(eur(s.importo))+'</b><span>'+esc(s.negozio||catLabel(s.categoria))+'</span><small>'+esc(fmtDate(s.data))+(s.citta?' · '+esc(s.citta):'')+'</small></div></button>').join("")+'</div></div>'; });
+  if(!list.length) html+='<p class="hint">Nessuno scontrino trovato.</p>';
+  return html;
+}
+function tripSpese(t){ return speseReali().filter(s=>isDate(s.data)&&s.data>=t.dal&&s.data<=(t.al||t.dal)); }
+function tripLabel(t){ return t.dal===t.al||!t.al?fmtDate(t.dal):fmtDate(t.dal)+" → "+fmtDate(t.al); }
+function viewViaggi(){
+  const vm=state.vm||curMonth(); const [Y,M]=vm.split("-").map(Number);
+  const trips=state.viaggi.slice().sort((a,b)=>String(b.dal).localeCompare(String(a.dal)));
+  let html=movSubTabs()+'<div class="section-head"><div><h2>Viaggi di lavoro</h2></div><div class="acts"><button class="btn primary" type="button" data-action="trip-new">+ Viaggio</button></div></div>';
+  // calendario del mese
+  const first=new Date(Y,M-1,1), days=new Date(Y,M,0).getDate(), lead=(first.getDay()+6)%7, today=todayStr();
+  let cal='<div class="panel cal"><div class="cal-head"><button class="btn sm" type="button" data-action="vm" data-v="-1" aria-label="Mese precedente">‹</button><b>'+esc(MESI_L[M-1]+" "+Y)+'</b><button class="btn sm" type="button" data-action="vm" data-v="1" aria-label="Mese successivo">›</button></div><div class="cal-grid">'+["L","M","M","G","V","S","D"].map(d=>'<span class="cal-dow">'+d+'</span>').join("");
+  for(let i=0;i<lead;i++) cal+='<span></span>';
+  for(let d=1;d<=days;d++){ const ds=Y+"-"+String(M).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    const t=trips.find(x=>ds>=x.dal&&ds<=(x.al||x.dal)); const sp=speseReali().some(s=>s.data===ds);
+    cal+='<button type="button" class="cal-d'+(t?' on':'')+(t&&ds===t.dal?' st':'')+(t&&ds===(t.al||t.dal)?' en':'')+(ds===today?' today':'')+'" data-action="'+(t?'trip-edit':'trip-new')+'" data-id="'+(t?esc(t.id):'')+'" data-d="'+ds+'">'+d+(sp?'<i></i>':'')+'</button>'; }
+  cal+='</div><p class="cal-hint">Tocca un giorno per creare un viaggio · il puntino indica giorni con spese</p></div>';
+  html+=cal;
+  if(!trips.length) return html+'<div class="empty" style="padding:22px 14px"><h3>Nessun viaggio</h3><p>Crea un viaggio con le date: raccolgo le spese di quei giorni e ne fai il PDF.</p></div>';
+  html+='<div class="trips">'+trips.map(t=>{ const sp=tripSpese(t);
+    return '<div class="trip"><div class="trip-main" data-action="trip-edit" data-id="'+esc(t.id)+'"><b>'+esc(t.nome||"Viaggio")+'</b><span>'+esc(tripLabel(t))+(t.luogo?' · '+esc(t.luogo):'')+'</span></div><div class="trip-tot"><b class="num">'+esc(eur(sum(sp,s=>s.importo)))+'</b><small>'+sp.length+' spese</small></div>'+
+     '<div class="trip-acts"><button class="btn sm" type="button" data-action="trip-spese" data-id="'+esc(t.id)+'">Vedi spese</button><button class="btn sm primary" type="button" data-action="trip-pdf" data-id="'+esc(t.id)+'">PDF con scontrini</button></div></div>'; }).join("")+'</div>';
+  return html;
+}
+function openTrip(id, day){
+  const t0=id?state.viaggi.find(x=>x.id===id):null; const v=t0||{dal:day||todayStr(),al:day||todayStr()};
+  const d=document.getElementById("dlgTrip");
+  d.innerHTML='<div class="dlg-head"><h2>'+(t0?"Modifica viaggio":"Nuovo viaggio")+'</h2><button class="x" type="button" data-close aria-label="Chiudi">✕</button></div>'+
+  '<form class="dlg" id="fTrip" novalidate>'+
+   '<div class="field"><label for="t-nome">Nome</label><input id="t-nome" name="nome" value="'+esc(v.nome||"")+'" placeholder="Es. Fiera Milano, cliente Rossi"></div>'+
+   '<div class="two"><div class="field"><label for="t-dal">Dal</label><input id="t-dal" name="dal" type="date" value="'+esc(v.dal)+'"></div><div class="field"><label for="t-al">Al</label><input id="t-al" name="al" type="date" value="'+esc(v.al||v.dal)+'"></div></div>'+
+   '<div class="field"><label for="t-luogo">Luogo</label><input id="t-luogo" name="luogo" value="'+esc(v.luogo||"")+'" placeholder="Es. Milano"></div>'+
+   '<div class="field"><label for="t-note">Note</label><input id="t-note" name="note" value="'+esc(v.note||"")+'"></div>'+
+   '<div class="err" id="tErr"></div>'+
+   '<div class="dlg-foot">'+(t0?'<button class="btn danger" type="button" data-action="trip-del" data-id="'+esc(t0.id)+'">Elimina</button>':'')+'<div class="right"><button class="btn" type="button" data-close>Annulla</button><button class="btn primary" type="submit">'+(t0?"Salva":"Crea")+'</button></div></div></form>';
+  d.showModal();
+  d.querySelector("#fTrip").addEventListener("submit", async ev=>{ ev.preventDefault(); const fd=new FormData(ev.target);
+    const data={nome:String(fd.get("nome")||"").trim()||"Viaggio", dal:String(fd.get("dal")||""), al:String(fd.get("al")||""), luogo:String(fd.get("luogo")||"").trim(), note:String(fd.get("note")||"").trim()};
+    if(!isDate(data.dal)){ d.querySelector("#tErr").textContent="Inserisci la data di partenza."; return; }
+    if(!isDate(data.al)||data.al<data.dal) data.al=data.dal;
+    try{ if(t0){ await db.collection("viaggi").doc(t0.id).update(data); toast("Viaggio aggiornato"); } else { data.creato=new Date().toISOString(); await db.collection("viaggi").add(data); toast("Viaggio creato"); } d.close(); }
+    catch(e){ d.querySelector("#tErr").textContent="Non riesco a salvare, riprova."; }
+  });
+}
+function tripAction(a,b){
+  const t=state.viaggi.find(x=>x.id===b.dataset.id);
+  if(a==="trip-new"){ openTrip(null,b.dataset.d); return true; }
+  if(a==="trip-edit"){ if(t) openTrip(t.id); return true; }
+  if(a==="vm"){ const [y,m]=(state.vm||curMonth()).split("-").map(Number); const dt=new Date(y,m-1+(+b.dataset.v),1); state.vm=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"); render(); return true; }
+  if(a==="trip-del"){ armDelete(b, async ()=>{ await db.collection("viaggi").doc(b.dataset.id).delete(); b.closest("dialog").close(); toast("Viaggio eliminato"); }); return true; }
+  if(!t) return false;
+  if(a==="trip-spese"){ Object.assign(state.sf,{periodo:"custom",da:t.dal,a:t.al||t.dal,citta:"",prov:"",centro:"",cat:"",q:"",paese:""}); setTab("movimenti","spese"); window.scrollTo({top:0}); return true; }
+  if(a==="trip-pdf"){ const sp=tripSpese(t).sort((x,y)=>String(x.data).localeCompare(String(y.data)));
+    exportPdf(b,true,sp,"Viaggio "+(t.nome||""),tripLabel(t).replace("→","-")+(t.luogo?" · "+t.luogo:"")+(t.note?" · "+t.note:""),"Viaggio_"+String(t.nome||"lavoro").replace(/[^\w-]+/g,"_")+"_"+t.dal); return true; }
+  return false;
 }
 
 /* ---------- SCADENZE ---------- */
@@ -1353,7 +1464,7 @@ function viewSpese(){
   const provs=[...new Set(all.map(s=>String(s.provincia||"").toUpperCase()).filter(Boolean))].sort();
   const P=(k,l)=>'<button class="chipbtn" type="button" data-action="sf-per" data-v="'+k+'" aria-pressed="'+(sf.periodo===k)+'">'+l+'</button>';
   const C=(k,l)=>'<button class="chipbtn" type="button" data-action="sf-cat" data-v="'+k+'" aria-pressed="'+(sf.cat===k)+'">'+(k?'<i style="--tc:'+cColor(k)+'"></i>':'')+esc(l)+'</button>';
-  let html=subTabs("movimenti",[["spese","Spese"],["entrate","Entrate"]])+'<div class="section-head"><div><h2>Spese</h2><p>Fotografa lo scontrino: leggo da solo importo, data, negozio e indirizzo, creo la spesa e ci allego la foto. Filtra per periodo o luogo ed esporta.</p></div>'+
+  let html=movSubTabs()+'<div class="section-head"><div><h2>Spese</h2><p>Fotografa lo scontrino: leggo da solo importo, data, negozio e indirizzo, creo la spesa e ci allego la foto. Filtra per periodo o luogo ed esporta.</p></div>'+
    '<div class="acts"><button class="btn" type="button" data-action="pick">Carica foto</button><button class="btn" type="button" data-action="add-expense">+ A mano</button><button class="btn primary" type="button" data-action="cam"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scatta</button></div></div>';
   html+='<div class="toolbar'+((window.__tbOpen||sf.citta||sf.prov||sf.centro||sf.cat||sf.paese)?' open':'')+'">'+
     '<div class="tb-row"><span class="tb-lab">Periodo</span><div class="scroller">'+P("mese","Questo mese")+P("scorso","Mese scorso")+P("3mesi","Ultimi 3 mesi")+P("anno","Quest’anno")+P("annoscorso","Anno scorso")+P("meseX","Mese…")+P("annoX","Anno…")+P("tutto","Tutto")+P("custom","Dal… al…")+'</div></div>'+
@@ -1443,7 +1554,7 @@ function viewEntrate(){
   const tIn=sum(en,e=>e.importo), tOut=sum(sp,s=>s.importo);
   const by={}; en.forEach(e=>{ const f=FONTI[e.fonte]?e.fonte:"altro"; by[e.fonte]=(by[f]||0)+(+e.importo||0); });
   const fk=Object.keys(by).sort((a,b)=>by[b]-by[a]); const fmax=Math.max(1,...fk.map(k=>by[k]));
-  let html=subTabs("movimenti",[["spese","Spese"],["entrate","Entrate"]])+'<div class="section-head"><div><h2>Entrate</h2><p>Stipendio, fatture, affitti e tutto quello che guadagni, messo a confronto con le spese.</p></div><div class="acts"><label for="efAnno" class="sr">Anno</label><select id="efAnno" class="chipbtn">'+years.map(a=>'<option value="'+a+'"'+(a===y?' selected':'')+'>'+a+'</option>').join("")+'</select><button class="btn primary" type="button" data-action="add-income">+ Entrata</button></div></div>';
+  let html=movSubTabs()+'<div class="section-head"><div><h2>Entrate</h2><p>Stipendio, fatture, affitti e tutto quello che guadagni, messo a confronto con le spese.</p></div><div class="acts"><label for="efAnno" class="sr">Anno</label><select id="efAnno" class="chipbtn">'+years.map(a=>'<option value="'+a+'"'+(a===y?' selected':'')+'>'+a+'</option>').join("")+'</select><button class="btn primary" type="button" data-action="add-income">+ Entrata</button></div></div>';
   html+='<div class="kpis"><div class="kpi"><div class="lbl">Entrate '+y+'</div><div class="val num" style="color:var(--in)">'+esc(eur(tIn))+'</div></div><div class="kpi"><div class="lbl">Spese '+y+'</div><div class="val num">'+esc(eur(tOut))+'</div></div><div class="kpi"><div class="lbl">Saldo</div><div class="val num" style="color:'+(tIn-tOut>=0?'var(--in)':'var(--danger)')+'">'+esc((tIn-tOut>0?"+":"")+eur(tIn-tOut))+'</div></div><div class="kpi"><div class="lbl">Risparmio</div><div class="val num">'+(tIn?Math.round(100*(tIn-tOut)/tIn)+"%":"—")+'</div></div></div>';
   html+='<div class="grid2"><div class="panel"><h3>Mese per mese <small>'+y+'</small></h3><div class="chart-wrap chart">'+cashflowSvg(months)+'</div><div class="legend"><span style="--tc:var(--in)"><i></i>Entrate</span><span style="--tc:var(--out)"><i></i>Spese</span></div></div>'+
     '<div class="panel"><h3>Da dove arrivano</h3>'+(fk.length?'<div class="bars">'+fk.map(k=>'<div class="bar-row"><div class="top"><span>'+esc(FONTI[k]||"Altro")+'</span><b class="num">'+esc(eur(by[k]))+'</b></div><div class="bar"><span style="width:'+(100*by[k]/fmax).toFixed(1)+'%;--tc:var(--in)"></span></div></div>').join("")+'</div>':'<p class="hint" style="margin:0">Aggiungi la prima entrata dell’anno.</p>')+'</div>'+
@@ -1911,7 +2022,7 @@ function rerenderSpese(){ if(isSpese()) render(); }
 document.addEventListener("click", e=>{
   const c=e.target.closest("[data-close]"); if(c){ c.closest("dialog").close(); return; }
   const b=e.target.closest("[data-action],[data-tab]"); if(!b) return;
-  if(b.dataset.tab){ document.querySelectorAll("dialog[open]").forEach(x=>x.close()); setTab(b.dataset.tab); window.scrollTo({top:document.querySelector(".tabs-bar").offsetTop,behavior:"smooth"}); return; }
+  if(b.dataset.tab){ document.querySelectorAll("dialog[open]").forEach(x=>x.close()); setTab(b.dataset.tab); window.scrollTo({top:0}); return; }
   const a=b.dataset.action, sf=state.sf;
   if(a==="filter"){ state.filtro=b.dataset.f; render(); return; }
   if(a==="ambito"){ state.ambitoFiltro=b.dataset.a; if(b.dataset.a!=="veicolo") state.veicoloFiltro="tutti"; render(); return; }
@@ -1923,6 +2034,7 @@ document.addEventListener("click", e=>{
   if(a==="garage-open"){ state.garageV=b.dataset.id; if(state.tab!=="garage") setTab("garage"); else render(); window.scrollTo({top:0,behavior:"smooth"}); return; }
   if(a==="garage-back"){ state.garageV=""; render(); return; }
   if(a==="sub"){ setTab(b.dataset.t, b.dataset.v); return; }
+  if(tripAction(a,b)) return;
   if(a==="bm"){ const [y,m]=state.bm.split("-").map(Number); const d=new Date(y,m-1+(+b.dataset.v),1); state.bm=d.getFullYear()+"-"+pad(d.getMonth()+1); render(); return; }
   if(a==="fisco-anno"){ state.fiscoAnno+= +b.dataset.v; render(); return; }
   if(a==="ask-chip"){ state.ask.q=b.dataset.q; askNow(); return; }
@@ -1990,6 +2102,7 @@ document.addEventListener("change", e=>{
 document.addEventListener("input", e=>{
   const t=e.target, sf=state.sf;
   if(t.id==="sfQ"){ sf.q=t.value; renderSpeseResults(); }
+  if(t.id==="scQ"){ state.scQ=t.value; render(); }
   else if(t.id==="sfKm"){ sf.km=Math.max(1,+t.value||1); if(sf.centro) renderSpeseResults(); }
 });
 document.querySelectorAll("dialog").forEach(dl=>dl.addEventListener("click",e=>{ if(e.target===dl) dl.close(); }));
@@ -2135,7 +2248,7 @@ requestAnimationFrame(()=>document.documentElement.classList.add('booted'));
   const notice=document.getElementById("notice");
   const timer=setTimeout(()=>{ if(!allLoaded()){ notice.textContent="L’archivio sul dispositivo non risponde. Chiudi e riapri l’app."; notice.hidden=false; } },10000);
   let raf=0; const schedule=()=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ render(); desktopTick(); }); };
-  ["veicoli","scadenze","storico","spese","entrate","budget"].forEach(col=>{
+  ["veicoli","scadenze","storico","spese","entrate","budget","viaggi"].forEach(col=>{
     db.collection(col).onSnapshot(snap=>{
       state[col]=snap.docs.map(d=>Object.assign({id:d.id}, d.data()));
       if(!snap.metadata.fromCache){ state.loaded[col]=true; if(allLoaded()){ clearTimeout(timer); notice.hidden=true; } }
