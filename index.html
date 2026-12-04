@@ -827,6 +827,44 @@ dialog[open]::backdrop{animation:mkFade .3s ease both}
 .set-acts.col{flex-direction:column}.set-acts.col .btn{width:100%;justify-content:center}
 @media (max-width:560px){ #dlgSettings[open]{height:min(88dvh,720px)} #dlgSettings .set-body{max-height:calc(min(88dvh,720px) - 70px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain} }
 .set-group,.set-body > *{flex:none}
+/* ===== leggibilità (2026-12-04): contrasto più alto, niente maiuscole spaziate, pesi pieni ===== */
+:root{--muted:#4F4A42}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--muted:#CFCBC2}}
+:root[data-theme="dark"]{--muted:#CFCBC2}
+:root{--hero-muted:#D9D9DC}
+body{font-size:15.5px;line-height:1.5}
+.section-head p,.hint,.ai-note,.empty p,.cal-hint{font-family:var(--f-body)!important;font-weight:400!important;color:var(--muted)}
+.hint{font-size:14px!important;line-height:1.45}
+.section-head h2{font-weight:500!important;letter-spacing:0!important}
+dialog h2,dialog .dlg-head h2{font-weight:600!important;letter-spacing:0!important;font-size:20px!important}
+.kpi .lbl,.light .lbl,.panel h3,.tb-lab,.sc-month h3,.set-group h3,.dlg-sec,.gauge .eyebrow,.field label,.field .lab,.offline-tag{text-transform:none!important;letter-spacing:0!important;font-weight:600!important}
+.kpi .lbl,.light .lbl{font-size:12.5px!important;color:var(--muted)}
+.light .lbl{color:var(--hero-muted)!important}
+.panel h3{font-size:16px!important;color:var(--ink)}
+.panel h3 small{font-weight:500;color:var(--muted)}
+.tb-lab{font-size:13px!important;color:var(--ink)}
+.sc-month h3,.set-group h3{font-size:13.5px!important;color:var(--ink)}
+.dlg-sec{font-size:15px!important;color:var(--ink)!important}
+.field label,.field .lab{font-size:14px!important;color:var(--ink)}
+.kpi .val,.light .val,.trip-tot b{font-weight:600!important}
+.light .val{font-weight:500!important}
+.gauge .unit{letter-spacing:.08em!important;font-weight:500!important;font-size:12px!important}
+.gauge .eyebrow{font-size:12px!important}
+.kpi-sub,.sc .cap small,.trip-main span,.trip-tot small,.set-v{color:var(--muted)!important;font-size:13px!important}
+.chipbtn{color:var(--ink);font-weight:500}
+.chipbtn[aria-pressed="true"]{font-weight:600}
+.subtab{font-weight:600}
+.btn{font-weight:600}
+.tabs-bar .tab{font-weight:500!important}
+.tabs-bar .tab[aria-selected="false"]{color:var(--ink)!important;opacity:.78}
+.ans-txt{font-size:15.5px;line-height:1.55}
+.sig{font-family:var(--f-body)!important;font-style:normal!important;font-weight:400!important}
+@media (max-width:560px){
+  .tabs-bar .tab{font-size:11px!important}
+  .kpi .lbl,.light .lbl{font-size:12px!important}
+  .section-head h2{font-size:23px!important}
+  .exp .meta,.exp small{font-size:13px}
+}
 
 </style>
 
