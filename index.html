@@ -869,6 +869,39 @@ img.th{opacity:0;transition:opacity .25s}
 img.th.ok{opacity:1}
 .sc .ph img,.rc .ph img,.exp .thumb img{width:100%;height:100%;object-fit:cover}
 
+/* ===== 2026-12-04 grafica più semplice e d'impatto ===== */
+.lights{grid-template-columns:1fr 1fr!important;gap:10px!important}
+.mk-month{grid-column:1/-1;padding:18px 18px 16px;border-radius:24px;background:linear-gradient(145deg,rgba(255,210,122,.16),rgba(255,255,255,.04) 60%);border:1px solid rgba(255,210,122,.28);color:var(--cream);text-align:left}
+.mm-lab{font-size:14px;font-weight:600;color:var(--hero-muted)}
+.mm-saldo{font-family:var(--f-num);font-size:38px;line-height:1.1;font-weight:600;letter-spacing:-.01em;margin:4px 0 12px;font-variant-numeric:tabular-nums}
+.mm-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.mm-two>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mm-two span{font-size:13px;color:var(--hero-muted);display:flex;align-items:center;gap:6px}
+.mm-two i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.mm-two b{font-family:var(--f-num);font-size:21px;font-weight:600;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-month .saldo-track{margin:0}
+.mk-pill{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:var(--cream);font:inherit;text-align:left;cursor:pointer;min-width:0;transition:transform .15s}
+.mk-pill b{font-family:var(--f-num);font-size:26px;font-weight:600;line-height:1;color:#7BF0C0}
+.mk-pill span{font-size:13.5px;font-weight:600;color:var(--hero-muted);line-height:1.2}
+.mk-pill.warn b{color:#FFB040}.mk-pill.danger b{color:#FF6B78}
+.mk-pill:active{transform:scale(.96)}
+/* pannelli più puliti */
+.panel{border:0!important;border-radius:22px!important;box-shadow:0 1px 2px rgba(20,16,8,.05),0 8px 24px rgba(20,16,8,.06)!important}
+.panel h3{font-size:18px!important;font-weight:700!important;display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.panel h3 small{font-size:14px!important;font-weight:600;color:var(--muted)}
+.kpi .val{font-size:24px!important}
+/* assistente: esempi in una riga che scorre */
+.ask-chips{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:8px;scrollbar-width:none;margin-right:-4px;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.ask-chips::-webkit-scrollbar{display:none}
+.ask-chips .chipbtn{flex:none;white-space:nowrap!important;max-width:none!important;display:inline-flex!important}
+@media (max-width:420px){.ask-chips .chipbtn:nth-child(n+4){display:inline-flex!important}.mm-saldo{font-size:34px}.mm-two b{font-size:19px}}
+.mk-pill span{white-space:nowrap;font-size:13px}.mk-pill{gap:8px;padding:12px}
+.kpi .val{white-space:nowrap;font-size:clamp(19px,6vw,24px)!important}
+.month h3{text-transform:none!important;letter-spacing:0!important;font-size:15px!important;color:var(--ink,inherit)!important;font-weight:700!important}
+.gauge .eyebrow{font-size:12px!important}
+.day h4,.vkind,.fs legend,.vstats span{text-transform:none!important;letter-spacing:0!important;font-size:14px!important}
+.day h4{font-weight:700!important;color:var(--ink,inherit)!important}
+
 </style>
 
 <header class="hero">
@@ -1153,6 +1186,13 @@ function renderHero(){
   const nScontrini = speseReali().filter(s=>monthKey(s.data)===cm && s.fotoId).length;
   const tot = Math.max(inM, spM, 1);
   document.getElementById("lights").innerHTML =
+    '<div class="mk-month"><div class="mm-lab">Saldo di '+esc(MESI_L[now.getMonth()].toLowerCase())+'</div>'+
+    '<div class="mm-saldo num mk-cu" style="color:'+(saldo>=0?'var(--in)':'var(--danger)')+'">'+esc((saldo>0?"+":"")+eur(saldo))+'</div>'+
+    '<div class="mm-two"><div><span><i style="background:var(--in)"></i>Entrate</span><b class="num mk-cu">'+esc(eur(inM))+'</b></div><div><span><i style="background:var(--out)"></i>Spese</span><b class="num mk-cu">'+esc(eur(spM))+'</b></div></div>'+
+    '<div class="saldo-track" aria-hidden="true"><span style="width:'+(100*inM/tot/2).toFixed(1)+'%;background:var(--in)"></span><span style="flex:1"></span><span style="width:'+(100*spM/tot/2).toFixed(1)+'%;background:var(--out)"></span></div></div>'+
+    '<button type="button" class="mk-pill'+(overdue.length?' danger':'')+'" data-tab="scadenze"><b class="num">'+overdue.length+'</b><span>Scadute</span></button>'+
+    '<button type="button" class="mk-pill'+(in7.length?' danger':in30.length?' warn':'')+'" data-tab="scadenze"><b class="num">'+in30.length+'</b><span>Entro 30 gg</span></button>';
+  if(0) document.getElementById("lights").innerHTML =
     light(inM?"on-in":"", "Entrate di "+MESI_L[now.getMonth()].toLowerCase(), eur(inM), state.entrate.length?"Andamento ultimi 6 mesi":"Aggiungi stipendio e guadagni", sparkline(last6(state.entrate.filter(e=>!e.esempio),e=>e.importo),"#3CCB8A"))+
     light(spM?"on-accent":"", "Spese di "+MESI_L[now.getMonth()].toLowerCase(), eur(spM), nScontrini? nScontrini+" scontrini fotografati" : "Fotografa uno scontrino", sparkline(last6(speseReali(),s=>s.importo),"#FF7440"))+
     light(overdue.length?"on-danger":"", "Scadute", String(overdue.length), overdue.length?"Da sistemare subito":"Tutto in regola")+
@@ -1254,15 +1294,15 @@ function viewRiepilogo(){
   const upcoming=scadSorted().filter(s=>daysUntil(s.data)<=60).slice(0,6);
   const recent=sp.filter(s=>s.fotoId).sort((a,b)=>String(b.creato||b.data).localeCompare(String(a.creato||a.data))).slice(0,8);
   const daRev=state.spese.filter(s=>s.stato==="da_verificare");
-  let html='<div class="section-head"><div><h2>Ciao!</h2><p>Il punto della situazione: cosa chiedere, cosa controllare, come stai andando.</p></div></div>';
+  let html='';
   html+=askCard();
   const ba=budgetAlerts(curMonth());
   if(ba.length) html+='<div class="notice">'+ba.map(x=>'<b>'+esc(catLabel(x.cat))+'</b> al '+Math.round(x.pct)+'% del budget ('+esc(eur(x.spent))+' su '+esc(eur(x.budget))+')').join(' · ')+' <button class="btn sm" type="button" data-action="go-budget">Vedi budget</button></div>';
   if(daRev.length) html+='<div class="notice">'+daRev.length+(daRev.length===1?' scontrino da controllare':' scontrini da controllare')+': non sono riuscito a leggere tutto. <button class="btn sm" type="button" data-action="go-review">Controlla</button></div>';
   html+='<div class="grid2">'+
-   '<div class="panel"><h3>Entrate e spese <small>ultimi 12 mesi · saldo '+esc((yIn-yOut>0?"+":"")+eur(yIn-yOut))+'</small></h3><p class="hint">Barre verdi le entrate, arancioni le spese. La linea tratteggiata è il saldo di ogni mese.</p><div class="chart-wrap chart">'+cashflowSvg(months)+'</div>'+
-     '<div class="legend"><span style="--tc:var(--in)"><i></i>Entrate '+esc(eur(yIn))+'</span><span style="--tc:var(--out)"><i></i>Spese '+esc(eur(yOut))+'</span></div></div>'+
-   '<div class="panel"><h3>'+esc(MESI_L[now.getMonth()])+' per categoria <small>'+esc(eur(sum(spM,s=>s.importo)))+'</small></h3><p class="hint">Tocca una categoria per vedere le spese.</p>'+catBars(spM,true)+'</div>'+
+   (spM.length?'<div class="panel"><h3>'+esc(MESI_L[now.getMonth()])+' per categoria <small>'+esc(eur(sum(spM,s=>s.importo)))+'</small></h3>'+catBars(spM,true)+'</div>':'')+
+   (yIn+yOut?'<div class="panel"><h3>Ultimi 12 mesi <small>saldo '+esc((yIn-yOut>0?"+":"")+eur(yIn-yOut))+'</small></h3><div class="chart-wrap chart">'+cashflowSvg(months)+'</div>'+
+     '<div class="legend"><span style="--tc:var(--in)"><i></i>Entrate '+esc(eur(yIn))+'</span><span style="--tc:var(--out)"><i></i>Spese '+esc(eur(yOut))+'</span></div></div>':'')+
    '<div class="panel"><h3>Prossime scadenze <small>60 giorni</small></h3>'+(upcoming.length?'<ul class="mini-list">'+upcoming.map(s=>{ const d=daysUntil(s.data), v=ambitoOf(s)==="veicolo"?veicolo(s.veicoloId):null; return '<li><div style="min-width:0"><span class="type" style="--tc:'+tColor(s)+'"><i></i>'+esc(tLabel(s))+'</span><small>'+esc(fmtDate(s.data))+(v?' · '+esc(v.nome):' · '+esc(AMBITI[ambitoOf(s)].label))+(s.costo?' · '+esc(eur(s.costo)):'')+'</small></div><span class="pill '+status(d)+'">'+esc(countdown(d))+'</span></li>'; }).join("")+'</ul>':'<p class="hint" style="margin:0">Nessuna scadenza nei prossimi 60 giorni.</p>')+
      '<div style="margin-top:12px"><button class="btn sm" type="button" data-tab="scadenze">Tutte le scadenze</button></div></div>'+
    '<div class="panel"><h3>Ultimi scontrini <small>'+recent.length+'</small></h3>'+(recent.length?'<div class="recents">'+recent.map(rcCard).join("")+'</div>':'<div class="empty" style="padding:22px 14px"><div>'+RECEIPT_ICON+'</div><h3>Nessuno scontrino</h3><p>Fotografa uno scontrino: leggo da solo importo, data, negozio e indirizzo e lo archivio con la foto.</p><button class="btn primary" type="button" data-action="scan">Fotografa uno scontrino</button></div>')+'</div>'+
@@ -1928,7 +1968,7 @@ function askAction(a,b){
 let mkLastView="";
 function mkCountUp(root){
   if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  root.querySelectorAll(".kpi .val, .light .val, .trip-tot b").forEach(el=>{
+  root.querySelectorAll(".kpi .val, .light .val, .trip-tot b, .mk-cu").forEach(el=>{
     const txt=el.textContent; const m=txt.match(/-?[\d.]+(,\d+)?/); if(!m) return; const target=parseFloat(m[0].replace(/\./g,"").replace(",",".")); if(!isFinite(target)||target===0) return;
     const dec=(m[1]||"").length-1>0?(m[1].length-1):0; const pre=txt.slice(0,m.index), post=txt.slice(m.index+m[0].length); const t0=performance.now(), D=520;
     const fmt=v=>pre+new Intl.NumberFormat("it-IT",{minimumFractionDigits:dec,maximumFractionDigits:dec}).format(v)+post;
