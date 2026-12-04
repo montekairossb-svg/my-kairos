@@ -141,7 +141,24 @@ create or replace function public.kairos_touch() returns trigger language plpgsq
 begin new.srv := clock_timestamp(); return new; end $$;
 drop trigger if exists kairos_touch on public.kairos_items;
 create trigger kairos_touch before insert or update on public.kairos_items
-  for each row execute function public.kairos_touch();`;
+  for each row execute function public.kairos_touch();
+-- Pagamenti Apple Pay in arrivo dal Comando Rapido (restano qui solo finché l'app non li prende)
+create table if not exists public.kairos_inbox (
+  id bigint generated always as identity primary key,
+  testo text not null check (length(testo) < 1000),
+  creato timestamptz not null default now()
+);
+alter table public.kairos_inbox enable row level security;
+drop policy if exists "comando rapido scrive" on public.kairos_inbox;
+create policy "comando rapido scrive" on public.kairos_inbox for insert to anon, authenticated with check (true);
+drop policy if exists "app legge" on public.kairos_inbox;
+create policy "app legge" on public.kairos_inbox for select to authenticated using (true);
+drop policy if exists "app cancella" on public.kairos_inbox;
+create policy "app cancella" on public.kairos_inbox for delete to authenticated using (true);
+grant insert on public.kairos_inbox to anon;
+grant select, delete on public.kairos_inbox to authenticated;`;
+async function inboxGet(){ if(!cfg||!cfg.session||!navigator.onLine) return null; return await api("/rest/v1/kairos_inbox?select=id,testo&order=id.asc&limit=200"); }
+async function inboxDel(ids){ if(!ids||!ids.length) return; await api("/rest/v1/kairos_inbox?id=in.("+ids.map(Number).join(",")+")",{method:"DELETE"}); }
 
-window.KairosSync={ init, login, logout, syncNow, info, onStatus:f=>{ listeners.add(f); return ()=>listeners.delete(f); }, config:()=>cfg?{url:cfg.url,anon:cfg.anon,email:cfg.email}:null, SQL };
+window.KairosSync={ init, login, logout, syncNow, info, onStatus:f=>{ listeners.add(f); return ()=>listeners.delete(f); }, config:()=>cfg?{url:cfg.url,anon:cfg.anon,email:cfg.email}:null, SQL, inboxGet, inboxDel };
 })();
