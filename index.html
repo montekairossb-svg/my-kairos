@@ -780,6 +780,53 @@ dialog{max-width:calc(100vw - 16px)!important;overflow-x:hidden}
   .trip-kpis .kpi .val{font-size:15.5px!important;white-space:nowrap}
   .trip-kpis .kpi .lbl{font-size:9.5px!important}
 }
+/* ===== fluidità e animazioni (2026-12-04) ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{-webkit-tap-highlight-color:transparent}
+button,a,.chipbtn,.tab,.set-row,label{touch-action:manipulation}
+.ask-chips .chipbtn{max-width:100%;white-space:normal;text-align:left;line-height:1.3;font-size:13px!important;padding:6px 12px}
+.btn,.chipbtn,.tab,.subtab,.set-row,.sc,.cal-d,.trip-main,.rc,.exp,.vlink{transition:transform .14s cubic-bezier(.2,.8,.2,1),background-color .18s,color .18s,box-shadow .18s,opacity .18s}
+.btn:active,.chipbtn:active,.subtab:active,.sc:active,.rc:active,.exp:active,.vlink:active,.trip-main:active{transform:scale(.965)}
+.tab:active{transform:scale(.92)}
+.cal-d:active,.set-row:active{transform:scale(.97)}
+#view.enter{animation:mkIn .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes mkIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#view.enter .panel,#view.enter .kpi,#view.enter .trip,#view.enter .sc-month,#view.enter .ask{animation:mkIn .4s cubic-bezier(.2,.8,.2,1) both}
+#view.enter > :nth-child(2){animation-delay:.03s}#view.enter > :nth-child(3){animation-delay:.06s}#view.enter > :nth-child(4){animation-delay:.09s}#view.enter > :nth-child(5){animation-delay:.12s}
+.tab[aria-selected="true"]{transition:background-color .25s,color .25s,transform .14s}
+.tab[aria-selected="true"] svg{animation:mkPop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes mkPop{0%{transform:scale(.8)}100%{transform:scale(1)}}
+dialog[open]{animation:mkSheet .34s cubic-bezier(.2,.9,.25,1) both}
+dialog[open]::backdrop{animation:mkFade .3s ease both}
+@keyframes mkSheet{from{opacity:0;transform:translateY(28px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes mkFade{from{opacity:0}to{opacity:1}}
+.toast{transition:transform .3s cubic-bezier(.2,.9,.25,1),opacity .25s!important}
+.ask-ans{animation:mkIn .3s cubic-bezier(.2,.8,.2,1) both}
+.set-pane.in{animation:mkSlide .3s cubic-bezier(.2,.9,.25,1) both}
+.set-pane.out{animation:mkSlideB .3s cubic-bezier(.2,.9,.25,1) both}
+@keyframes mkSlide{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes mkSlideB{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+/* prestazioni su iPhone: niente sfocature pesanti dietro le card, parti fuori schermo disegnate solo quando servono */
+@media (max-width:760px){
+  .light{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(255,255,255,.055)!important}
+  .hero::before{animation:none!important}
+  main .panel:not(.cal),.sc-month,.trips .trip{content-visibility:auto;contain-intrinsic-size:auto 320px}
+}
+@media (prefers-reduced-motion:reduce){#view.enter,#view.enter *,dialog[open],dialog[open]::backdrop,.set-pane,.ask-ans,.tab svg{animation:none!important}.btn:active,.chipbtn:active,.tab:active{transform:none}}
+/* impostazioni a elenco */
+.set-group{background:var(--surface-2);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:14px}
+.set-group h3{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:0;padding:12px 14px 6px}
+.set-row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:var(--ink);padding:11px 14px;font:inherit;text-align:left;border-top:1px solid var(--line)}
+.set-group h3 + .set-row{border-top:0}
+.set-ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#000;color:var(--gold);flex:none}
+.set-t{flex:1;font-weight:500;font-size:15px}
+.set-v{color:var(--muted);font-size:13px;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.set-chev{color:var(--muted);flex:none}
+.set-back{border:0;background:transparent;color:var(--ink);width:36px;height:36px;display:grid;place-items:center;border-radius:50%;margin-left:-8px}
+.dlg-head:has(.set-back){justify-content:flex-start;gap:4px}.dlg-head:has(.set-back) .x{margin-left:auto}
+.set-acts.col{flex-direction:column}.set-acts.col .btn{width:100%;justify-content:center}
+@media (max-width:560px){ #dlgSettings[open]{height:min(88dvh,720px)} #dlgSettings .set-body{max-height:calc(min(88dvh,720px) - 70px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain} }
+.set-group,.set-body > *{flex:none}
 
 </style>
 
@@ -1114,7 +1161,7 @@ function render(){
   if(!db){ v.innerHTML = '<div class="empty"><h3>Archivio non disponibile</h3><p>Il browser non permette di salvare dati. Su iPhone apri My Kairos da Safari o dall’icona sulla schermata Home, non in navigazione privata.</p></div>'; return; }
   if(!allLoaded()){ v.innerHTML='<div class="loading">Accendo il cruscotto…</div>'; return; }
   const fn={home:viewRiepilogo, scadenze:viewScadenze, garage:viewGarage, movimenti:()=>({entrate:viewEntrate,scontrini:viewScontrini,viaggi:viewViaggi}[state.sub.movimenti]||viewSpese)(), analisi:()=>state.sub.analisi==="fisco"?viewFisco():viewBudget()}[state.tab]||viewRiepilogo;
-  v.innerHTML = fn();
+  v.innerHTML = fn(); mkEnter();
   if(isSpese()) renderSpeseResults();
   if(state.tab==="home") wireAsk();
   if(aeId){ const el=document.getElementById(aeId); if(el && el!==document.activeElement && el.closest("#view")){ el.focus(); try{ if(selS!=null) el.setSelectionRange(selS,selS); }catch(_){} } }
@@ -1824,6 +1871,22 @@ function askAction(a,b){
   if(a==="ask-voce"){ try{ localStorage.setItem("mk-voce",asVoceOn()?"0":"1"); }catch(_){} if(asVoceOn()){ asSpeak("Ok, ti leggo le risposte."); } else { try{ speechSynthesis.cancel(); }catch(_){} } render(); return true; }
   return false;
 }
+/* animazioni: ingresso pagina e numeri che salgono */
+let mkLastView="";
+function mkCountUp(root){
+  if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  root.querySelectorAll(".kpi .val, .light .val, .trip-tot b").forEach(el=>{
+    const txt=el.textContent; const m=txt.match(/-?[\d.]+(,\d+)?/); if(!m) return; const target=parseFloat(m[0].replace(/\./g,"").replace(",",".")); if(!isFinite(target)||target===0) return;
+    const dec=(m[1]||"").length-1>0?(m[1].length-1):0; const pre=txt.slice(0,m.index), post=txt.slice(m.index+m[0].length); const t0=performance.now(), D=520;
+    const fmt=v=>pre+new Intl.NumberFormat("it-IT",{minimumFractionDigits:dec,maximumFractionDigits:dec}).format(v)+post;
+    const step=now=>{ const k=Math.min(1,(now-t0)/D), e=1-Math.pow(1-k,3); el.textContent=fmt(target*e); if(k<1) requestAnimationFrame(step); else el.textContent=txt; };
+    requestAnimationFrame(step);
+  });
+}
+function mkEnter(){
+  const key=state.tab+"/"+(state.sub[state.tab]||"")+"/"+(state.garageV||""); if(key===mkLastView) return; mkLastView=key;
+  const v=document.getElementById("view"); v.classList.remove("enter"); void v.offsetWidth; v.classList.add("enter"); mkCountUp(v); if(state.tab==="home") mkCountUp(document.getElementById("lights")||document);
+}
 
 /* ---------- SPESE ---------- */
 function viewSpese(){
@@ -2422,6 +2485,7 @@ document.addEventListener("click", e=>{
   if(a==="go-review"){ sf.periodo="tutto"; sf.q=""; setTab("movimenti","spese"); const first=state.spese.find(s=>s.stato==="da_verificare"); if(first) openExpense(first.id); return; }
   if(a==="install"){ installApp(); return; }
   if(a==="settings"){ openSettings(); return; }
+  if(a==="set-go"){ if(b.dataset.v==="societa"){ openProfilo(); return; } state.setPage=b.dataset.v; renderSettings(); return; }
   if(a==="lock-change"){ document.getElementById("dlgSettings").close(); KairosLock.change().then(()=>toast("Codice aggiornato")); return; }
   if(a==="lock-off"){ KairosLock.disable(); renderSettings(); toast("Codice disattivato"); return; }
   if(a==="backup"){ doBackup(b, b.dataset.v!=="nofoto"); return; }
@@ -2536,7 +2600,7 @@ async function enableNotif(){
   else toast("Avvisi non consentiti: puoi attivarli dalle impostazioni del telefono");
   renderSettings();
 }
-function openSettings(){ renderSettings(); document.getElementById("dlgSettings").showModal(); }
+function openSettings(){ state.setPage=""; renderSettings(); document.getElementById("dlgSettings").showModal(); }
 async function renderSettings(){
   const d=document.getElementById("dlgSettings"); const si=KairosSync.info(); const cf=KairosSync.config()||{};
   const est=await KairosLocal.usage(); const mb=v=>(v/1048576).toFixed(v>1e8?0:1).replace(".",",")+" MB";
@@ -2546,20 +2610,32 @@ async function renderSettings(){
   const syncBox = si.attiva ?
     '<p class="set-line"><span class="dot '+(si.stato==="ok"?"on":si.stato==="errore"?"err":"")+'"></span>Sincronizzazione <b>'+esc(stato)+'</b> con <b>'+esc(si.email)+'</b>'+(si.ultima?' · ultima '+esc(new Date(si.ultima).toLocaleString("it-IT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})):'')+'</p>'+(si.errore?'<p class="err-line">'+esc(si.errore)+'</p>':'')+
     '<div class="set-acts"><button class="btn primary" type="button" data-action="sync-now">Sincronizza ora</button><button class="btn" type="button" data-action="sync-off">Disattiva su questo dispositivo</button></div>'
-  : '<p class="hint">Tieni iPhone e Mac allineati quando c’è rete. I dati vengono <b>cifrati sul dispositivo</b> con una frase segreta che conosci solo tu: il server conserva solo dati illeggibili. Senza rete l’app funziona lo stesso e si allinea appena torna internet.</p>'+
+  : '<p class="hint">Stessi dati su iPhone e Mac. Sono <b>cifrati sul telefono</b> con la tua frase segreta: il server non li può leggere. Guida: apri My Kairos sul Mac in Safari › Archivio › Aggiungi al Dock, poi inserisci qui e sul Mac gli stessi dati.</p>'+
     '<form id="syncForm" class="set-form"><div class="two"><div class="field"><label for="sy-url">Indirizzo Supabase</label><input id="sy-url" name="url" placeholder="https://xxxx.supabase.co" value="'+esc(cf.url||"")+'" autocomplete="off" required></div><div class="field"><label for="sy-anon">Chiave pubblica (anon)</label><input id="sy-anon" name="anon" value="'+esc(cf.anon||"")+'" autocomplete="off" required></div></div>'+
     '<div class="two"><div class="field"><label for="sy-mail">Email</label><input id="sy-mail" name="email" type="email" value="'+esc(cf.email||"")+'" autocomplete="username" required></div><div class="field"><label for="sy-pw">Password dell’account</label><input id="sy-pw" name="pw" type="password" autocomplete="current-password" required minlength="6"></div></div>'+
     '<div class="field"><label for="sy-pass">Frase segreta per la cifratura</label><input id="sy-pass" name="pass" type="password" autocomplete="off" required minlength="8" placeholder="Almeno 8 caratteri, la stessa su ogni dispositivo"><small class="hint">Se la perdi i dati nel cloud non si possono recuperare (quelli sul telefono restano).</small></div>'+
     '<label class="chk" for="sy-new"><input type="checkbox" id="sy-new" name="nuovo"> È la prima volta: crea l’account</label>'+
     '<p class="err-line" id="syErr"></p><div class="set-acts"><button class="btn primary" type="submit">Attiva sincronizzazione</button><button class="btn" type="button" data-action="sync-sql">Copia i comandi per Supabase</button></div></form>';
-  d.innerHTML='<div class="dlg-head"><h2>I tuoi dati</h2><button class="x" type="button" data-close aria-label="Chiudi">✕</button></div><div class="dlg set-body">'+
-    '<section class="set-sec"><h3>Sul dispositivo</h3><p class="set-line">'+n.sp+' spese ('+n.ft+' con foto), '+n.en+' entrate, '+n.sc+' scadenze, '+n.ve+' mezzi'+(est&&est.usage?' · '+mb(est.usage)+' usati':'')+'.</p><p class="hint">Tutto è salvato qui, anche senza internet. Gli scontrini vengono letti sul telefono e le domande all’assistente non escono dal dispositivo.</p></section>'+
-    '<section class="set-sec"><h3>Backup</h3><p class="hint">Salva una copia completa in un file. Su iPhone scegli “Salva su File” e mettilo in iCloud Drive; dal Mac lo puoi ripristinare.</p><div class="set-acts"><button class="btn primary" type="button" data-action="backup">Scarica backup con foto</button><button class="btn" type="button" data-action="backup" data-v="nofoto">Solo dati</button><button class="btn" type="button" data-action="restore">Ripristina da file…</button></div></section>'+
-    '<section class="set-sec"><h3>Accesso</h3>'+(KairosLock.info().attivo?'<p class="set-line"><span class="dot on"></span>Protetta da codice'+(KairosLock.info().faceId?' e Face ID':'')+'. Si blocca dopo 5 minuti in background.</p><div class="set-acts"><button class="btn" type="button" data-action="lock-change">Cambia codice</button><button class="btn" type="button" data-action="lock-off">Disattiva codice</button></div>':'<p class="hint">L’app si apre senza codice.</p><div class="set-acts"><button class="btn" type="button" data-action="lock-change">Imposta un codice</button></div>')+'</section>'+
-    '<section class="set-sec"><h3>Valute</h3><p class="hint">Le spese in valuta estera sono convertite al cambio BCE del giorno del pagamento. Senza internet uso l’ultimo cambio salvato ('+esc(fmtDate(KairosRates.info().data))+') e lo correggo da solo appena torna la rete.</p></section>'+
-    '<section class="set-sec"><h3>Avvisi</h3>'+(nPerm==="granted"?'<p class="set-line"><span class="dot on"></span>Avvisi attivi: quando apri l’app ti segnalo le scadenze dei prossimi 7 giorni e i budget quasi finiti. Il numero sull’icona mostra le scadenze urgenti.</p>':'<p class="hint">Ricevi un avviso per le scadenze vicine.'+(isIOS&&!isStandalone()?' Su iPhone funziona dopo aver aggiunto l’app alla Home.':'')+'</p><div class="set-acts"><button class="btn" type="button" data-action="notif-on">Attiva avvisi</button></div>')+'</section>'+
-    '<section class="set-sec"><h3>iPhone e Mac</h3>'+syncBox+'</section>'+
-    '<p class="ai-note">My Kairos · design by Montekairos</p></div>';
+  const lk=KairosLock.info(), pr=(typeof profilo==="function")?profilo():{};
+  const IC={dati:'<path d="M4 7c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3z"/><path d="M4 7v10c0 2 3.6 3 8 3s8-1 8-3V7M4 12c0 2 3.6 3 8 3s8-1 8-3"/>',
+    backup:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>', sync:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/>',
+    accesso:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', avvisi:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+    valute:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5a3.5 3.5 0 1 0 0 5M8 11h5M8 13h5"/>', societa:'<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-5h6v5M8 10h2M14 10h2"/>', app:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'};
+  const ico=k=>'<span class="set-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg></span>';
+  const P={
+    dati:['I tuoi dati','<p class="set-line">'+n.sp+' spese ('+n.ft+' con foto), '+n.en+' entrate, '+n.sc+' scadenze, '+n.ve+' mezzi'+(est&&est.usage?' · '+mb(est.usage)+' usati':'')+'.</p><p class="hint">Tutto resta sul telefono, anche senza internet. Scontrini e domande all’assistente non escono dal dispositivo.</p>', est&&est.usage?mb(est.usage):n.sp+' spese'],
+    backup:['Backup','<p class="hint">Salva una copia completa in un file. Su iPhone scegli “Salva su File” › iCloud Drive.</p><div class="set-acts col"><button class="btn primary" type="button" data-action="backup">Scarica backup con foto</button><button class="btn" type="button" data-action="backup" data-v="nofoto">Solo dati</button><button class="btn" type="button" data-action="restore">Ripristina da file…</button></div>', ''],
+    sync:['iPhone e Mac',syncBox, si.attiva?stato:'spenta'],
+    accesso:['Codice e Face ID', lk.attivo?'<p class="set-line"><span class="dot on"></span>Protetta da codice'+(lk.faceId?' e Face ID':'')+'. Si blocca dopo 5 minuti in background.</p><div class="set-acts col"><button class="btn" type="button" data-action="lock-change">Cambia codice</button><button class="btn" type="button" data-action="lock-off">Disattiva codice</button></div>':'<p class="hint">L’app si apre senza codice.</p><div class="set-acts col"><button class="btn primary" type="button" data-action="lock-change">Imposta un codice</button></div>', lk.attivo?(lk.faceId?'Face ID':'attivo'):'spento'],
+    avvisi:['Avvisi', nPerm==="granted"?'<p class="set-line"><span class="dot on"></span>Attivi: quando apri l’app ti segnalo scadenze dei prossimi 7 giorni e budget quasi finiti.</p>':'<p class="hint">Ricevi un avviso per le scadenze vicine.'+(isIOS&&!isStandalone()?' Su iPhone funziona dopo aver aggiunto l’app alla Home.':'')+'</p><div class="set-acts col"><button class="btn primary" type="button" data-action="notif-on">Attiva avvisi</button></div>', nPerm==="granted"?'attivi':'spenti'],
+    valute:['Valute','<p class="hint">Le spese in valuta estera sono convertite al cambio BCE del giorno del pagamento. Senza internet uso l’ultimo cambio salvato ('+esc(fmtDate(KairosRates.info().data))+') e lo correggo appena torna la rete.</p>', 'BCE'],
+    societa:['Società', '', pr.ragione||'—']
+  };
+  const pg=state.setPage||"";
+  const row=k=>'<button type="button" class="set-row" data-action="set-go" data-v="'+k+'">'+ico(k)+'<span class="set-t">'+esc(P[k][0])+'</span><span class="set-v">'+esc(P[k][2]||"")+'</span><svg class="set-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>';
+  const menu='<div class="set-group"><h3>Dati</h3>'+row("dati")+row("backup")+row("sync")+'</div><div class="set-group"><h3>Sicurezza e avvisi</h3>'+row("accesso")+row("avvisi")+'</div><div class="set-group"><h3>Lavoro</h3>'+row("societa")+row("valute")+'</div><p class="ai-note" style="text-align:center">My Kairos · design by Montekairos</p>';
+  d.innerHTML='<div class="dlg-head">'+(pg?'<button class="set-back" type="button" data-action="set-go" data-v="" aria-label="Indietro"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>':'')+'<h2>'+(pg?esc(P[pg][0]):"Impostazioni")+'</h2><button class="x" type="button" data-close aria-label="Chiudi">✕</button></div>'+
+    '<div class="dlg set-body set-pane '+(pg?'in':'out')+'">'+(pg?P[pg][1]:menu)+'</div>';
   const f=d.querySelector("#syncForm");
   if(f) f.addEventListener("submit",async e=>{ e.preventDefault(); const fd=new FormData(f); const btn=f.querySelector("[type=submit]"); const er=f.querySelector("#syErr"); er.textContent=""; btn.disabled=true; btn.textContent="Collego…";
     try{ const r=await KairosSync.login(fd.get("url"),fd.get("anon"),fd.get("email"),fd.get("pw"),fd.get("pass"),!!fd.get("nuovo")); toast("Sincronizzazione attiva"+(r?": "+r.ricevuti+" ricevuti, "+r.inviati+" inviati":"")); renderSettings(); }
@@ -2615,7 +2691,7 @@ requestAnimationFrame(()=>document.documentElement.classList.add('booted'));
   assistant = KairosAssistant.create({ state, CATS, catLabel, tLabel, vehStats, veicolo, ambitoOf, todayStr, fmtDate, eur2, speseReali, allSpese });
   try{ KairosSync.init(); KairosSync.onStatus(()=>{ const d=document.getElementById("dlgSettings"); if(d && d.open) renderSettings(); }); }catch(e){ console.error(e); }
   setupInstall();
-  setTimeout(()=>{ if(window.KairosOCR) KairosOCR.warmup().catch(()=>{}); }, 4000);
+  const mkWarm=()=>{ if(window.KairosOCR&&!mkWarm.d){ mkWarm.d=1; KairosOCR.warmup().catch(()=>{}); } }; setTimeout(mkWarm,30000); document.addEventListener("pointerdown",e=>{ if(e.target.closest('[data-action="scan"],[data-action="cam"],[data-action="pick"]')) mkWarm(); },{passive:true});
   setupDictation();
   if(!db){ render(); return; }
   render();
