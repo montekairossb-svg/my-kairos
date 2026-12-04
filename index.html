@@ -1836,8 +1836,15 @@ function asAdvanced(qRaw){
   return null;
 }
 /* voce */
+const AS_DONNE=/alice|federica|emma|paola|elsa|isabella|silvia|giulia|chiara|martina|sofia|francesca|bianca|carla|female|donna|google italiano/i;
+function asVoci(){ try{ return speechSynthesis.getVoices().filter(x=>/^it/i.test(x.lang)); }catch(_){ return []; } }
+function asVoice(){ const vs=asVoci(); if(!vs.length) return null; let nm=""; try{ nm=localStorage.getItem("mk-voce-nome")||""; }catch(_){}
+  if(nm){ const v=vs.find(x=>x.voiceURI===nm||x.name===nm); if(v) return v; }
+  const q=x=>/premium|enhanced|migliorata|siri/i.test(x.name+" "+x.voiceURI)?2:0; const f=vs.filter(x=>AS_DONNE.test(x.name)); return (f.length?f:vs).slice().sort((a,b)=>q(b)-q(a))[0]; }
+try{ if("speechSynthesis" in window){ speechSynthesis.getVoices(); speechSynthesis.addEventListener&&speechSynthesis.addEventListener("voiceschanged",()=>{ if(state.setPage==="voce"&&document.getElementById("dlgSettings").open) renderSettings(); }); } }catch(_){}
+function asSpeakForce(t){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang="it-IT"; const v=asVoice(); if(v) u.voice=v; u.rate=1.02; u.pitch=1.05; speechSynthesis.speak(u); }catch(_){} }
 function asVoceOn(){ try{ return localStorage.getItem("mk-voce")==="1"; }catch(_){ return false; } }
-function asSpeak(t){ if(!asVoceOn()||!("speechSynthesis" in window)||!t) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(String(t).replace(/\*\*/g,"").replace(/^- /gm,"").replace(/→/g," verso ").replace(/€/g," euro").slice(0,600)); u.lang="it-IT"; const v=speechSynthesis.getVoices().find(x=>/^it/i.test(x.lang)); if(v) u.voice=v; speechSynthesis.speak(u); }catch(_){} }
+function asSpeak(t){ if(!asVoceOn()||!("speechSynthesis" in window)||!t) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(String(t).replace(/\*\*/g,"").replace(/^- /gm,"").replace(/→/g," verso ").replace(/€/g," euro").slice(0,600)); u.lang="it-IT"; const v=asVoice(); if(v) u.voice=v; u.rate=1.02; u.pitch=1.05; speechSynthesis.speak(u); }catch(_){} }
 function askNow(){
   const q=String(state.ask.q||"").trim(); if(!q){ document.getElementById("askQ")?.focus(); return; }
   if(!assistant){ state.ask.err="L’assistente non è pronto, riprova tra un attimo."; render(); return; }
@@ -1868,7 +1875,8 @@ function toggleMic(){
 }
 function askAction(a,b){
   if(a==="ask-ok"){ asRun(b); return true; }
-  if(a==="ask-voce"){ try{ localStorage.setItem("mk-voce",asVoceOn()?"0":"1"); }catch(_){} if(asVoceOn()){ asSpeak("Ok, ti leggo le risposte."); } else { try{ speechSynthesis.cancel(); }catch(_){} } render(); return true; }
+  if(a==="voce-prova"){ asSpeakForce("Ciao, sono la voce di My Kairos. Ti leggo le risposte così."); return true; }
+  if(a==="ask-voce"){ try{ localStorage.setItem("mk-voce",asVoceOn()?"0":"1"); }catch(_){} if(asVoceOn()){ asSpeak("Ok, ti leggo le risposte."); } else { try{ speechSynthesis.cancel(); }catch(_){} } render(); const ds=document.getElementById("dlgSettings"); if(ds&&ds.open) renderSettings(); return true; }
   return false;
 }
 /* animazioni: ingresso pagina e numeri che salgono */
@@ -2629,13 +2637,16 @@ async function renderSettings(){
     accesso:['Codice e Face ID', lk.attivo?'<p class="set-line"><span class="dot on"></span>Protetta da codice'+(lk.faceId?' e Face ID':'')+'. Si blocca dopo 5 minuti in background.</p><div class="set-acts col"><button class="btn" type="button" data-action="lock-change">Cambia codice</button><button class="btn" type="button" data-action="lock-off">Disattiva codice</button></div>':'<p class="hint">L’app si apre senza codice.</p><div class="set-acts col"><button class="btn primary" type="button" data-action="lock-change">Imposta un codice</button></div>', lk.attivo?(lk.faceId?'Face ID':'attivo'):'spento'],
     avvisi:['Avvisi', nPerm==="granted"?'<p class="set-line"><span class="dot on"></span>Attivi: quando apri l’app ti segnalo scadenze dei prossimi 7 giorni e budget quasi finiti.</p>':'<p class="hint">Ricevi un avviso per le scadenze vicine.'+(isIOS&&!isStandalone()?' Su iPhone funziona dopo aver aggiunto l’app alla Home.':'')+'</p><div class="set-acts col"><button class="btn primary" type="button" data-action="notif-on">Attiva avvisi</button></div>', nPerm==="granted"?'attivi':'spenti'],
     valute:['Valute','<p class="hint">Le spese in valuta estera sono convertite al cambio BCE del giorno del pagamento. Senza internet uso l’ultimo cambio salvato ('+esc(fmtDate(KairosRates.info().data))+') e lo correggo appena torna la rete.</p>', 'BCE'],
+    voce:['Voce dell’assistente', (asVoci().length?'<div class="field"><label for="voceSel">Voce</label><select id="voceSel">'+asVoci().map(x=>'<option value="'+esc(x.voiceURI||x.name)+'"'+((asVoice()||{}).voiceURI===x.voiceURI?' selected':'')+'>'+esc(x.name+(AS_DONNE.test(x.name)?" · donna":""))+'</option>').join("")+'</select></div><div class="set-acts col"><button class="btn primary" type="button" data-action="voce-prova">Prova la voce</button><button class="btn" type="button" data-action="ask-voce">'+(asVoceOn()?'Non leggere più le risposte':'Leggi le risposte ad alta voce')+'</button></div>':'<p class="hint">Nessuna voce italiana trovata su questo dispositivo.</p>')+
+      '<p class="hint">Per una voce più naturale: Impostazioni dell’iPhone › Accessibilità › Contenuto letto › Voci › Italiano › scarica <b>Alice (migliorata)</b> o <b>Federica (premium)</b>, poi sceglila qui.</p>', ((asVoice()||{}).name||'—')],
     societa:['Società', '', pr.ragione||'—']
   };
   const pg=state.setPage||"";
   const row=k=>'<button type="button" class="set-row" data-action="set-go" data-v="'+k+'">'+ico(k)+'<span class="set-t">'+esc(P[k][0])+'</span><span class="set-v">'+esc(P[k][2]||"")+'</span><svg class="set-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>';
-  const menu='<div class="set-group"><h3>Dati</h3>'+row("dati")+row("backup")+row("sync")+'</div><div class="set-group"><h3>Sicurezza e avvisi</h3>'+row("accesso")+row("avvisi")+'</div><div class="set-group"><h3>Lavoro</h3>'+row("societa")+row("valute")+'</div><p class="ai-note" style="text-align:center">My Kairos · design by Montekairos</p>';
+  const menu='<div class="set-group"><h3>Dati</h3>'+row("dati")+row("backup")+row("sync")+'</div><div class="set-group"><h3>Sicurezza e avvisi</h3>'+row("accesso")+row("avvisi")+'</div><div class="set-group"><h3>Assistente</h3>'+row("voce")+'</div><div class="set-group"><h3>Lavoro</h3>'+row("societa")+row("valute")+'</div><p class="ai-note" style="text-align:center">My Kairos · design by Montekairos</p>';
   d.innerHTML='<div class="dlg-head">'+(pg?'<button class="set-back" type="button" data-action="set-go" data-v="" aria-label="Indietro"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>':'')+'<h2>'+(pg?esc(P[pg][0]):"Impostazioni")+'</h2><button class="x" type="button" data-close aria-label="Chiudi">✕</button></div>'+
     '<div class="dlg set-body set-pane '+(pg?'in':'out')+'">'+(pg?P[pg][1]:menu)+'</div>';
+  const vsel=d.querySelector("#voceSel"); if(vsel) vsel.addEventListener("change",()=>{ try{ localStorage.setItem("mk-voce-nome",vsel.value); }catch(_){} asSpeakForce("Ciao, adesso parlo così."); renderSettings(); });
   const f=d.querySelector("#syncForm");
   if(f) f.addEventListener("submit",async e=>{ e.preventDefault(); const fd=new FormData(f); const btn=f.querySelector("[type=submit]"); const er=f.querySelector("#syErr"); er.textContent=""; btn.disabled=true; btn.textContent="Collego…";
     try{ const r=await KairosSync.login(fd.get("url"),fd.get("anon"),fd.get("email"),fd.get("pw"),fd.get("pass"),!!fd.get("nuovo")); toast("Sincronizzazione attiva"+(r?": "+r.ricevuti+" ricevuti, "+r.inviati+" inviati":"")); renderSettings(); }
