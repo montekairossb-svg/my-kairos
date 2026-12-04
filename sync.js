@@ -41,9 +41,25 @@ async function refresh(){
   cfg.session={access_token:j.access_token,refresh_token:j.refresh_token,user:j.user&&j.user.id||cfg.session.user}; save();
 }
 async function login(url,anon,email,password,pass,create){
-  cfg={url:url.trim(),anon:anon.trim(),email:email.trim(),lastPull:null};
-  let j;
-  if(create){ j=await api("/auth/v1/signup",{method:"POST",body:{email:cfg.email,password},noAuth:true}); if(!j.access_token) { j=null; } }
+  try{ return await login_(url,anon,email,password,pass,create); }
+  catch(e){ if(!key){ cfg=null; save(); } throw new Error(itErr(e)); }
+}
+function cleanUrl(u){ u=String(u||"").trim().replace(/\s+/g,""); if(u && !/^https?:\/\//i.test(u)) u="https://"+u; const m=u.match(/^(https?:\/\/[^\/?#]+)/i); return m?m[1]:u; }
+function itErr(e){ const m=String(e&&e.message||e||""); const st=e&&e.status;
+  if(/failed to fetch|load failed|networkerror|network request/i.test(m)) return "Non raggiungo Supabase: controlla l’indirizzo (Project URL, tipo https://xxxx.supabase.co) e la connessione.";
+  if(/invalid api key|no api key|apikey/i.test(m) || st===401&&/jwt|key/i.test(m)) return "Chiave non valida: copia la chiave «anon public» (o «publishable») da Project Settings › API.";
+  if(/invalid login credentials/i.test(m)) return "Email o password sbagliate. Se è la prima volta spunta «crea l’account».";
+  if(/email not confirmed/i.test(m)) return "Email da confermare: in Supabase › Authentication › Email spegni «Confirm email», oppure apri la mail di conferma, poi riprova.";
+  if(/signups? not allowed|signup.*disabled/i.test(m)) return "In Supabase sono disattivate le iscrizioni: Authentication › Sign In / Providers › attiva «Allow new users to sign up».";
+  if(/password should be|weak password/i.test(m)) return "Password troppo corta: usane almeno 6 caratteri.";
+  if(/rate limit|too many/i.test(m)) return "Troppi tentativi: aspetta un minuto e riprova.";
+  if(/kairos_items|relation|does not exist|schema cache/i.test(m)) return "Mancano le tabelle: in Supabase › SQL Editor incolla i comandi (tasto qui sotto) e premi Run.";
+  return m||"Collegamento non riuscito";
+}
+async function login_(url,anon,email,password,pass,create){
+  cfg={url:cleanUrl(url),anon:String(anon||"").trim().replace(/\s+/g,""),email:String(email||"").trim(),lastPull:null};
+  let j=null;
+  if(create){ try{ j=await api("/auth/v1/signup",{method:"POST",body:{email:cfg.email,password},noAuth:true}); }catch(e){ if(!/already|registered|exists/i.test(e.message)) throw e; j=null; } if(j && !j.access_token) j=null; }
   if(!j) j=await api("/auth/v1/token?grant_type=password",{method:"POST",body:{email:cfg.email,password},noAuth:true});
   cfg.session={access_token:j.access_token,refresh_token:j.refresh_token,user:j.user&&j.user.id};
   // sale per la chiave: uno per account, salvato in chiaro sul server (non è un segreto)
