@@ -1734,6 +1734,9 @@ async function wlImport(text, opts){
     if(!sp.pagamento) sp.pagamento=pagSuggerito(sp);
     const ref=await db.collection("spese").add(sp); last=Object.assign({id:ref.id},sp); n++;
   }
+  const nuove=[...new Set(items.map(it=>it.carta).filter(c=>c && !(wlProfilo().carte||{})[wlCardKey(c)]))];
+  if(nuove.length){ const carte=Object.assign({},wlProfilo().carte||{}); nuove.forEach(c=>{ carte[wlCardKey(c)]={nome:wlClean(c),pag:""}; }); try{ await db.collection("profilo").doc("wallet").set({carte}); }catch(_){} }
+  if(nuove.length && opts.auto){ toast("Nuova carta "+nuove[0]+": in ⚙ › Wallet scegli se è aziendale o tua"); return n; }
   if(uniti) toast(uniti===1?"Pagamento unito allo scontrino già caricato":uniti+" pagamenti uniti agli scontrini già caricati");
   if(last && opts.auto){ toast(n===1?"Arrivato dal Wallet: "+(last.negozio||"pagamento")+" · "+eur2(last.importo):"Arrivati "+n+" pagamenti dal Wallet"); }
   else if(last){ if(n>1) toast("Aggiunti "+n+" pagamenti dal Wallet"); setTimeout(()=>openQuick(last),150); }
@@ -1784,11 +1787,11 @@ function wlAction(a,b){
   if(a==="wl-forget"){ const p=wlProfilo(), carte=Object.assign({},p.carte||{}); delete carte[b.dataset.v]; db.collection("profilo").doc("wallet").set({carte}).then(()=>renderSettings()); return true; }
   return false;
 }
-document.addEventListener("change",e=>{ const t=e.target; if(t && t.dataset && t.dataset.wcard!==undefined){ const p=wlProfilo(), carte=Object.assign({},p.carte||{}); const k=t.dataset.wcard; carte[k]=Object.assign({},carte[k]||{nome:k},{pag:t.value}); db.collection("profilo").doc("wallet").set({carte}).then(()=>toast("Carta aggiornata")); } });
+document.addEventListener("change",e=>{ const t=e.target; if(t && t.dataset && t.dataset.wcard!==undefined){ const p=wlProfilo(), carte=Object.assign({},p.carte||{}); const k=t.dataset.wcard; carte[k]=Object.assign({},carte[k]||{nome:k},{pag:t.value}); db.collection("profilo").doc("wallet").set({carte}).then(async()=>{ let n=0; if(t.value){ for(const sp of state.spese.filter(x=>x.carta && wlCardKey(x.carta)===k && !x.pagamento)){ await db.collection("spese").doc(sp.id).update({pagamento:t.value}); n++; } } toast(n?"Carta aggiornata anche su "+n+(n===1?" spesa":" spese"):"Carta aggiornata"); }); } });
 function wlSettingsHtml(){
   const carte=wlProfilo().carte||{}, ks=Object.keys(carte);
   return '<div class="set-acts col"><button class="btn primary" type="button" data-action="wl-paste">Incolla un pagamento</button></div>'+
-    (ks.length?'<h3 class="wl-h">Le tue carte</h3>'+ks.map(k=>'<div class="wl-card"><span>'+esc(carte[k].nome||k)+'</span><select data-wcard="'+esc(k)+'" aria-label="Pagamento per '+esc(carte[k].nome||k)+'">'+[["carta","Mia carta"],["aziendale","Aziendale"],["bancomat","Bancomat"],["","Chiedi"]].map(([v,l])=>'<option value="'+v+'"'+((carte[k].pag||"")===v?' selected':'')+'>'+l+'</option>').join("")+'</select><button class="x" type="button" data-action="wl-forget" data-v="'+esc(k)+'" aria-label="Dimentica">✕</button></div>').join(""):'')+
+    (ks.length?'<h3 class="wl-h">Le tue carte</h3>'+ks.map(k=>'<div class="wl-card"><span>'+esc(carte[k].nome||k)+'</span><select data-wcard="'+esc(k)+'" aria-label="Pagamento per '+esc(carte[k].nome||k)+'">'+[["carta","Mia carta"],["aziendale","Aziendale"],["bancomat","Bancomat"],["","Da scegliere"]].map(([v,l])=>'<option value="'+v+'"'+((carte[k].pag||"")===v?' selected':'')+'>'+l+'</option>').join("")+'</select><button class="x" type="button" data-action="wl-forget" data-v="'+esc(k)+'" aria-label="Dimentica">✕</button></div>').join(""):'')+
     wlGuida_();
 }
 /* link diretto: #paga?i=12,50&n=Bar Roma&c=Visa (Android, Mac, prove) */
