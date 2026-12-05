@@ -2541,7 +2541,7 @@ function renderQuick(){
   const pg=(k,l)=>'<button type="button" class="chipbtn" data-action="qk-pag" data-v="'+k+'" aria-pressed="'+((s.pagamento||"")===k)+'">'+l+'</button>';
   d.innerHTML='<div class="qk">'+
    '<div class="qk-top"><div class="qk-ph">'+thumb+'</div><div style="min-width:0;flex:1"><div class="qk-amt num">'+esc(eur2(s.importo))+'</div><div class="qk-shop">'+esc(s.negozio||catLabel(s.categoria))+'</div><div class="qk-sub">'+esc([fmtDate(s.data)+(s.ora?" "+s.ora:""),placeLine(s),s.carta||""].filter(Boolean).join(" · "))+'</div></div></div>'+
-   '<div class="qk-row"><span>Categoria</span><select id="qkCat" aria-label="Categoria">'+Object.keys(CATS).map(k=>'<option value="'+k+'"'+(k===s.categoria?' selected':'')+'>'+esc(CATS[k])+'</option>').join("")+'</select></div>'+
+   (/ricevuta POS/.test(s.note||"")?'<p class="hint" style="margin:8px 0 0">'+esc((s.note.match(/Importo dalla ricevuta POS[^·]*/)||[""])[0])+'</p>':'')+'<div class="qk-row"><span>Categoria</span><select id="qkCat" aria-label="Categoria">'+Object.keys(CATS).map(k=>'<option value="'+k+'"'+(k===s.categoria?' selected':'')+'>'+esc(CATS[k])+'</option>').join("")+'</select></div>'+
    '<div class="qk-row col"><span>Pagato con</span><div class="qk-chips">'+pg("carta","Mia carta")+pg("contanti","Contanti")+pg("aziendale","Aziendale")+'</div></div>'+
    '<div class="qk-row"><span>Viaggio</span>'+(t?'<b>✈ '+esc(t.nome||t.luogo||"Viaggio")+' <small>'+esc(tripLabel(t))+'</small></b>':'<button type="button" class="btn sm" data-action="qk-trip">+ Crea viaggio</button>')+'</div>'+
    '<div class="qk-nota '+(t?(ex?'no':'si'):'')+'">'+(t?(ex?'Non va in nota spese: '+esc(ex):'Va in nota spese ✓'):'Nessun viaggio in questa data')+'</div>'+

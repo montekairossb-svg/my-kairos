@@ -164,6 +164,23 @@ function parseReceipt(text, extra){
   if(ranked.length){ out.totale=+ranked[0]; out._conf.totale=cand[ranked[0]]; }
   if(isBill && out.totale!=null && !strongV.has(ranked[0]) && !(extra&&extra.big&&extra.big.includes(out.totale))) out._conf.totale=Math.min(out._conf.totale,2); // bolletta senza "totale da pagare" leggibile: da controllare
 
+  /* ricevuta POS nella stessa foto: l'importo addebitato sulla carta è quello reale (mance, coperti aggiunti, conti divisi) */
+  { const POSK=/TRANSAZIONE\s+(ESEGUITA|APPROVATA|AUTORIZZATA|ACCETTATA)|COD(ICE)?\.?\s*(DI\s+)?AUT|AUTORIZZAZIONE|A\.?I\.?I\.?C|\bSTAN\b|\bTERMINAL[EI]?\b|\bTML\b|CONTACTLESS|PAGOBANCOMAT|COPIA\s+(ESERCENTE|CLIENTE|TITOLARE)|RICEVUTA\s+(DI\s+)?PAGAMENTO|\bACQUISTO\b|\bESERCENTE\b|\bPAN\b|\*{4}\s?\d{4}/;
+    const kIdx=N.map((l,i)=>POSK.test(l)?i:-1).filter(i=>i>=0);
+    if(kIdx.length>=2){
+      let best=null;
+      N.forEach((l,i)=>{ if(!/IMPORTO|\bIMP\b|AMOUNT|^\s*(EUR|€)\s*\d|\bTOTALE\s+(EUR|€)/.test(l) || /PAGARE|COMPLESSIVO|IVA|MANCIA|SCONTO/.test(l)) return;
+        const a=amountsIn(l).length?amountsIn(l):amountsIn(N[i+1]||""); if(!a.length) return; const v=a[a.length-1]; if(!(v>0)) return;
+        const d=Math.min(...kIdx.map(k=>Math.abs(k-i))); if(d<=12 && (!best||d<best.d)) best={v,d}; });
+      if(best && out.totale!=null){
+        const sc=out.totale, pv=best.v;
+        if(Math.abs(pv-sc)<0.01){ out._conf.totale=Math.max(out._conf.totale||0,8); }
+        else if(pv>=sc*0.3 && pv<=sc*3+50){ out.totale=pv; out._conf.totale=Math.max(out._conf.totale||0,7);
+          const diff=Math.round((pv-sc)*100)/100; const f=x=>x.toFixed(2).replace(".",",");
+          out._pos="Importo dalla ricevuta POS (scontrino "+f(sc)+" €"+(diff>0?", +"+f(diff)+" € mancia o extra":", pagato "+f(-diff)+" € in meno")+")"; }
+      } else if(best && out.totale==null){ out.totale=best.v; out._conf.totale=6; }
+      if(best) out.pagamento=out.pagamento||"carta";
+    } }
   // correzione: totale "troppo corto" (63,0 -> 63,09) se compare un importo compatibile
   if(out.totale!=null && litri && pl){ const t=Math.round(litri*pl*100)/100; if(Math.abs(t-out.totale)>0.06 && Math.abs(t-out.totale)<1) out.totale=t; }
 
@@ -235,6 +252,7 @@ function parseReceipt(text, extra){
   N.slice(0,iTot>0?iTot:N.length).forEach((l,i)=>{ const a=amountsIn(l); if(!a.length) return; const desc=lines[i].replace(AMT,"").replace(/\d{1,2}\s?%/g,"").replace(/[^A-Za-zÀ-ÿ0-9 .'%-]/g,"").replace(/\s+/g," ").trim();
     if(/[A-Za-z]{3}/.test(desc) && !/TEL|IVA\s|P\.IVA|DATA|CASSA|EUR\/L|PREZZO|QUANTIT/i.test(desc) && out.voci.length<15) out.voci.push({descrizione:desc.slice(0,60), importo:a[a.length-1]}); });
 
+  if(out._pos) out.descrizione = out.descrizione ? out.descrizione+" · "+out._pos : out._pos;
   if(!out.descrizione) out.descrizione = out.categoria==="carburante" ? ("Rifornimento"+(prodotto?" "+prodotto.toLowerCase():"")) : null;
   out.leggibile = !!(out.totale || out.data);
   return out;
