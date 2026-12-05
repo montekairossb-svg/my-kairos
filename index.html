@@ -990,6 +990,8 @@ img.th.ok{opacity:1}
   .hero.compact .topbar [data-action="settings"]{grid-column:4}
 }
 
+.wl-more{margin:12px 0;border-top:1px solid rgba(0,0,0,.08);padding-top:10px}.wl-more summary{font-weight:600;cursor:pointer;font-size:14px}
+
 </style>
 
 <header class="hero">
@@ -1698,7 +1700,8 @@ async function wlImport(text, opts){
     if(!sp.pagamento) sp.pagamento=pagSuggerito(sp);
     const ref=await db.collection("spese").add(sp); last=Object.assign({id:ref.id},sp); n++;
   }
-  if(last){ if(n>1) toast("Aggiunti "+n+" pagamenti dal Wallet"); setTimeout(()=>openQuick(last),150); }
+  if(last && opts.auto){ toast(n===1?"Arrivato dal Wallet: "+(last.negozio||"pagamento")+" · "+eur2(last.importo):"Arrivati "+n+" pagamenti dal Wallet"); }
+  else if(last){ if(n>1) toast("Aggiunti "+n+" pagamenti dal Wallet"); setTimeout(()=>openQuick(last),150); }
   else if(gia && !opts.quiet) toast(gia===1?"Questo pagamento è già in My Kairos":"Questi pagamenti sono già in My Kairos");
   return n;
 }
@@ -1724,18 +1727,17 @@ function wlGuida(){
 function wlGuida_(){
   const cf=(window.KairosSync&&KairosSync.config())||null, on=!!(cf&&KairosSync.info().attiva);
   const ico='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>';
-  return '<h3 class="wl-h">Apple Pay in automatico</h3>'+
-  (on?'<p class="set-line"><span class="dot on"></span>Collegato a internet: i pagamenti arrivano da soli, anche se apri l’app giorni dopo.</p>'
-     :'<p class="hint"><b>Prima</b> attiva <b>iPhone e Mac</b> (serve una volta, gratis): i pagamenti arriveranno da soli.</p><div class="set-acts col"><button class="btn primary" type="button" data-action="wl-sync">Attiva iPhone e Mac</button></div>')+
-  '<ol class="steps wl-steps">'+
-  '<li>Apri <b>Comandi Rapidi</b> › <b>Automazione</b> › <b>+</b> › <b>Transazione</b> › <b>Esegui immediatamente</b> › <b>Nuova automazione vuota</b>.</li>'+
+  return '<h3 class="wl-h">Apple Pay automatico · si fa una volta sola</h3>'+
+  (on?'<p class="set-line"><span class="dot on"></span>iPhone e Mac collegato: manca solo l’automazione qui sotto.</p>'
+     :'<p class="hint"><b>Passo 1:</b> collega <b>iPhone e Mac</b>.</p><div class="set-acts col"><button class="btn primary" type="button" data-action="wl-sync">Collega iPhone e Mac</button></div>')+
+  '<p class="hint"><b>Passo 2:</b> in Comandi Rapidi</p><ol class="steps wl-steps">'+
+  '<li><b>Automazione</b> › <b>+</b> › <b>Wallet</b> (o <b>Transazione</b>) › <b>Esegui immediatamente</b> › <b>Nuova automazione vuota</b>.</li>'+
   '<li>Azione <b>Testo</b>: scrivi <code>MK|</code> e inserisci <b>Importo</b> <code>|</code> <b>Esercente</b> <code>|</code> <b>Carta o pass</b> <code>|</code> <b>Data attuale</b>.</li>'+
-  '<li>Azione <b>Copia negli appunti</b> (serve se sei senza rete).</li>'+
-  '<li>Azione <b>Ottieni contenuto dell’URL</b>: incolla l’indirizzo'+(on?' <button class="btn sm" type="button" data-action="wl-copy" data-v="url">Copia indirizzo</button>':'')+'. Tocca la freccia › Metodo <b>POST</b> › Intestazioni: aggiungi <code>apikey</code> con la chiave'+(on?' <button class="btn sm" type="button" data-action="wl-copy" data-v="key">Copia chiave</button>':'')+' › Corpo richiesta <b>JSON</b>: campo <code>testo</code> = <b>Testo</b>.</li></ol>'+
-  '<p class="hint">Quando apri My Kairos trovi la spesa pronta: confermi e basta. La prima volta scegli se la carta è <b>aziendale</b> o tua, poi me lo ricordo. Senza rete: tocca '+ico+' in alto.</p>'+
+  '<li>Azione <b>Copia negli appunti</b> (serve solo se paghi senza rete).</li>'+
+  '<li>Azione <b>Ottieni contenuto dell’URL</b>: indirizzo'+(on?' <button class="btn sm" type="button" data-action="wl-copy" data-v="url">Copia</button>':'')+'. Tocca la freccia › Metodo <b>POST</b> › Intestazioni: <code>apikey</code> = chiave'+(on?' <button class="btn sm" type="button" data-action="wl-copy" data-v="key">Copia</button>':'')+' › Corpo <b>JSON</b>: campo <code>testo</code> = <b>Testo</b>.</li></ol>'+
+  '<p class="hint">Da quel momento non fai più niente: ogni pagamento finisce da solo nelle spese, con la carta aziendale o tua già impostata. Senza rete: tocca '+ico+' in alto.</p>'+
   '<h3 class="wl-h">Google Pay</h3>'+
-  '<p class="hint">Su iPhone Google Pay non avvisa l’app: copia la notifica o l’email del pagamento (o quella della banca) e tocca '+ico+'.</p>'+
-  '<p class="hint">Su <b>Android</b>, con MacroDroid o Tasker apri<br><code style="word-break:break-all">'+esc(location.origin+location.pathname)+'#paga?i={importo}&n={negozio}&c={carta}</code></p>';
+  '<p class="hint">Su iPhone Google Pay non avvisa l’app: copia la notifica o l’email del pagamento (o quella della banca) e tocca '+ico+'.</p>';
 }
 function wlAction(a,b){
   if(!/^wl-/.test(a)) return false;
@@ -1769,7 +1771,7 @@ setTimeout(wlFromHash,0);
 let wlInBusy=false;
 async function wlInbox(){
   if(wlInBusy || !db || !allLoaded() || !window.KairosSync || !KairosSync.inboxGet || document.visibilityState==="hidden") return; wlInBusy=true;
-  try{ const rows=await KairosSync.inboxGet(); if(rows && rows.length){ await wlImport(rows.map(r=>r.testo).join("\n"),{quiet:true}); await KairosSync.inboxDel(rows.map(r=>r.id)); } }
+  try{ const rows=await KairosSync.inboxGet(); if(rows && rows.length){ await wlImport(rows.map(r=>r.testo).join("\n"),{quiet:true,auto:true}); await KairosSync.inboxDel(rows.map(r=>r.id)); } }
   catch(e){ console.warn("inbox",e); }
   finally{ wlInBusy=false; }
 }
