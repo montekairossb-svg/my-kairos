@@ -1682,11 +1682,43 @@ function wlPagDi(carta){ const k=wlCardKey(carta); if(!k) return ""; const c=wlP
 async function wlRicorda(carta,pag){ const k=wlCardKey(carta); if(!k||!db) return; const p=wlProfilo(); const carte=Object.assign({},p.carte||{}); if(carte[k]&&carte[k].pag===pag) return;
   carte[k]={nome:wlClean(carta), pag}; try{ await db.collection("profilo").doc("wallet").set({carte}); }catch(_){} }
 function wlHash(s){ let h=5381; s=String(s); for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return "w"+(h>>>0).toString(36); }
+/* stesso acquisto: stesso giorno (o quello dopo) e stesso importo */
+function wlMatch(sp, cercoWallet){
+  const near=(a,b)=>a===b || (isDate(a)&&isDate(b)&&Math.abs(new Date(a)-new Date(b))<=864e5);
+  const imp=(o)=> (sp.valuta&&sp.valuta!=="EUR"&&o.valuta===sp.valuta&&o.importoOriginale&&sp.importoOriginale) ? Math.abs(o.importoOriginale-sp.importoOriginale)<0.01 : Math.abs((+o.importo||0)-(+sp.importo||0))<0.01;
+  if(!(+sp.importo>0)) return null;
+  const c=state.spese.filter(o=>!o.esempio && (cercoWallet ? (o.walletKey && !o.fotoId) : (!o.walletKey && o.fotoId)) && near(o.data,sp.data) && imp(o));
+  return c.sort((a,b)=>(a.data===sp.data?0:1)-(b.data===sp.data?0:1))[0]||null;
+}
+function wlPatchDaScontrino(w, sp){
+  const p={fotoId:sp.fotoId, origine:"wallet+scontrino", stato:"ok", doppione:false};
+  ["ragioneSociale","partitaIva","indirizzo","citta","provincia","cap","numeroDocumento","prodotto","detrazione"].forEach(k=>{ if(sp[k]) p[k]=sp[k]; });
+  ["iva","litri","prezzoLitro","km"].forEach(k=>{ if(+sp[k]>0) p[k]=sp[k]; });
+  if(sp.lat!=null && sp.lng!=null){ p.lat=sp.lat; p.lng=sp.lng; }
+  if(Array.isArray(sp.voci) && sp.voci.length) p.voci=sp.voci;
+  if(sp.codiceFiscale) p.codiceFiscale=true;
+  if(!w.negozio && sp.negozio) p.negozio=sp.negozio;
+  if(!w.ora && sp.ora) p.ora=sp.ora;
+  if((w.categoria||"altro")==="altro" && sp.categoria && sp.categoria!=="altro") p.categoria=sp.categoria;
+  if(sp.categoria==="carburante"){ p.categoria="carburante"; if(sp.veicoloId && !w.veicoloId) p.veicoloId=sp.veicoloId; }
+  if(sp.note && !/^Wallet/.test(sp.note)) p.note=[w.note,sp.note].filter(Boolean).join(" · ");
+  return p;
+}
+async function wlUnisciScontrino(job, sp){
+  const w=wlMatch(sp,true); if(!w) return false;
+  const patch=wlPatchDaScontrino(w,sp);
+  await db.collection("spese").doc(w.id).update(patch);
+  const m=Object.assign({},w,patch,{__unito:true});
+  job.spesaId=w.id; job.status="done"; job.title=(m.negozio||"Scontrino")+" · "+eur2(m.importo);
+  job.msg="Unito al pagamento del Wallet: foto allegata"+(m.carta?" ("+m.carta+")":""); renderJobs();
+  if(state.jobs.filter(j=>j.status!=="done"&&j.status!=="error").length===0) setTimeout(()=>openQuick(m),250);
+  return true;
+}
 async function wlImport(text, opts){
   opts=opts||{}; const items=wlParse(text);
   if(!items.length){ if(!opts.quiet) wlDialog(text,"Non trovo un importo: incolla il testo del pagamento"); return 0; }
   if(!db){ toast("Archivio non pronto, riprova tra un attimo"); return 0; }
-  let last=null, n=0, gia=0;
+  let last=null, n=0, gia=0, uniti=0;
   for(const it of items){
     const key=wlHash(it.chiave);
     if(state.spese.some(s=>s.walletKey===key)){ gia++; continue; }
@@ -1695,14 +1727,17 @@ async function wlImport(text, opts){
       stato:it.negozio?"ok":"da_verificare", creato:new Date().toISOString() };
     if(it.valuta && it.valuta!=="EUR"){ sp.valuta=it.valuta; sp.importoOriginale=it.importo; try{ await convertiSpesa(sp); }catch(_){} }
     if(sp.categoria==="carburante" && state.veicoli.filter(v=>!v.esempio).length===1) sp.veicoloId=state.veicoli.filter(v=>!v.esempio)[0].id;
-    const dup=state.spese.find(o=>o.data===sp.data && Math.abs((+o.importo||0)-sp.importo)<0.01 && o.origine!=="wallet");
-    if(dup) sp.doppione=true;
+    const rm=wlMatch(sp,false);
+    if(rm){ const patch={carta:sp.carta, walletKey:key, origine:"wallet+scontrino", doppione:false};
+      if(!rm.pagamento && sp.pagamento) patch.pagamento=sp.pagamento; if(!rm.ora && sp.ora) patch.ora=sp.ora;
+      await db.collection("spese").doc(rm.id).update(patch); uniti++; continue; }
     if(!sp.pagamento) sp.pagamento=pagSuggerito(sp);
     const ref=await db.collection("spese").add(sp); last=Object.assign({id:ref.id},sp); n++;
   }
+  if(uniti) toast(uniti===1?"Pagamento unito allo scontrino già caricato":uniti+" pagamenti uniti agli scontrini già caricati");
   if(last && opts.auto){ toast(n===1?"Arrivato dal Wallet: "+(last.negozio||"pagamento")+" · "+eur2(last.importo):"Arrivati "+n+" pagamenti dal Wallet"); }
   else if(last){ if(n>1) toast("Aggiunti "+n+" pagamenti dal Wallet"); setTimeout(()=>openQuick(last),150); }
-  else if(gia && !opts.quiet) toast(gia===1?"Questo pagamento è già in My Kairos":"Questi pagamenti sono già in My Kairos");
+  else if(gia && !uniti && !opts.quiet) toast(gia===1?"Questo pagamento è già in My Kairos":"Questi pagamenti sono già in My Kairos");
   return n;
 }
 async function wlPaste(){
@@ -1779,7 +1814,7 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 window.addEventListener("online",()=>setTimeout(wlInbox,1500));
 setInterval(wlInbox,45000);
 (function wlFirst(n){ if(db && allLoaded()) wlInbox(); else if(n<60) setTimeout(()=>wlFirst(n+1),500); })(0);
-window.KairosWallet={parse:wlParse, cat:wlCat, importa:wlImport, profilo:wlProfilo, dialog:wlDialog, settings:()=>{ state.setPage="wallet"; renderSettings(); document.getElementById("dlgSettings").showModal(); }};
+window.KairosWallet={_t:{unisci:(sp)=>wlUnisciScontrino({},sp), add:(o)=>db.collection("spese").add(o), spese:()=>state.spese}, parse:wlParse, cat:wlCat, importa:wlImport, profilo:wlProfilo, dialog:wlDialog, settings:()=>{ state.setPage="wallet"; renderSettings(); document.getElementById("dlgSettings").showModal(); }};
 
 /* ---------- SCADENZE ---------- */
 function viewScadenze(){
@@ -2468,6 +2503,7 @@ async function processJob(job, file){
       job.status="done"; job.spesaId=sp.__stessoDoc; job.title=(sp.negozio||"Scontrino")+" · "+eur2(sp.importo);
       job.msg="Già caricato (stesso documento n. "+sp.numeroDocumento+"): non l’ho aggiunto di nuovo"; renderJobs(); return;
     }
+    if(sp.fotoId && await wlUnisciScontrino(job,sp)) return;
     if(!sp.pagamento) sp.pagamento=pagSuggerito(sp);
     const ref=await db.collection("spese").add(sp);
     job.spesaId=ref.id; job.status="done";
@@ -2521,6 +2557,7 @@ function quickAction(a,b){
   if(a==="qk-ok"){ d&&d.close(); toast("Salvato: "+(s&&s.negozio||"spesa")+" · "+eur2(s&&s.importo)); return true; }
   if(a==="qk-edit"){ d&&d.close(); if(s) openExpense(s.id); return true; }
   if(a==="qk-trip"){ d&&d.close(); if(s) openTrip(null,s.data); return true; }
+  if(a==="qk-undo" && s && s.__unito){ d&&d.close(); db.collection("spese").doc(s.id).update({fotoId:null, origine:"wallet"}).then(()=>toast("Foto staccata dal pagamento")).catch(e=>toast(errMsg(e))); return true; }
   if(a==="qk-undo"){ d&&d.close(); if(s){ db.collection("spese").doc(s.id).delete().then(()=>toast("Scontrino annullato")).catch(e=>toast(errMsg(e))); } return true; }
   return false;
 }
