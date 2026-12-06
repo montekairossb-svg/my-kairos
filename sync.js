@@ -149,6 +149,7 @@ create table if not exists public.kairos_items (
   primary key (user_id, k)
 );
 create index if not exists kairos_items_srv on public.kairos_items (user_id, srv);
+grant select, insert, update, delete on public.kairos_items to authenticated;
 alter table public.kairos_items enable row level security;
 drop policy if exists "solo i miei dati" on public.kairos_items;
 create policy "solo i miei dati" on public.kairos_items for all

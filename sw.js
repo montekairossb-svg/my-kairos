@@ -1,5 +1,5 @@
 /* My Kairos · service worker: tutta l'app resta sul dispositivo e funziona senza internet */
-const VERSION = "ecf509002a";
+const VERSION = "d9f0647050";
 const CACHE = "mykairos-" + VERSION;
 const FILES = ["assistant.js", "crop.js", "fonts.css", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "index.html", "local.js", "lock.js", "manifest.webmanifest", "ocr.js", "rates.js", "sync.js", "vendor/fonts/barlow-semi-condensed-latin-600-normal.woff2", "vendor/fonts/merriweather-latin-300-italic.woff2", "vendor/fonts/merriweather-latin-300-normal.woff2", "vendor/fonts/merriweather-latin-400-normal.woff2", "vendor/fonts/montserrat-latin-wght-italic.woff2", "vendor/fonts/montserrat-latin-wght-normal.woff2", "vendor/lang/ita.traineddata.gz", "vendor/libs/jspdf.plugin.autotable.min.js", "vendor/libs/jspdf.umd.min.js", "vendor/libs/xlsx.full.min.js", "vendor/tesseract/tesseract-core-lstm.wasm.js", "vendor/tesseract/tesseract-core-relaxedsimd-lstm.wasm.js", "vendor/tesseract/tesseract-core-simd-lstm.wasm.js", "vendor/tesseract/tesseract.min.js", "vendor/tesseract/worker.min.js"];
 
