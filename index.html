@@ -1010,6 +1010,15 @@ img.th.ok{opacity:1}
 .km-prop{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid rgba(0,0,0,.08);padding:7px 0}
 .km-prop div{display:flex;flex-direction:column;min-width:0}.km-prop b{font-size:13.5px}.km-prop span{font-size:12px;color:#6b6b6b}.km-prop.km-sc{opacity:.55}
 .km-nota{margin-top:14px;font-size:12px}
+/* nota spese di fine mese (Home) */
+.ms-card{background:#000;color:#FFF8E6;border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.ms-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.ms-top div:first-child{display:flex;flex-direction:column;min-width:0}.ms-top b{font-size:15px}.ms-top span{font-size:12.5px;opacity:.78}
+.ms-tot{text-align:right;white-space:nowrap}.ms-tot small{display:block;font-size:11px;opacity:.7}.ms-tot b{font-size:20px;color:#FFD27A}
+.ms-warn{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ms-w{font:inherit;font-size:12px;background:#2a2316;color:#FFD27A;border:1px solid #5a4a22;border-radius:999px;padding:3px 9px;cursor:pointer}
+span.ms-w{cursor:default}
+.ms-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
 
 </style>
 
@@ -1354,7 +1363,7 @@ function render(){
   if(!db){ v.innerHTML = '<div class="empty"><h3>Archivio non disponibile</h3><p>Il browser non permette di salvare dati. Su iPhone apri My Kairos da Safari o dall’icona sulla schermata Home, non in navigazione privata.</p></div>'; return; }
   if(!allLoaded()){ v.innerHTML='<div class="loading">Accendo il cruscotto…</div>'; return; }
   const fn={home:viewRiepilogo, scadenze:viewScadenze, garage:viewGarage, movimenti:()=>({entrate:viewEntrate,scontrini:viewScontrini,viaggi:viewViaggi}[state.sub.movimenti]||viewSpese)(), analisi:()=>state.sub.analisi==="fisco"?viewFisco():viewBudget()}[state.tab]||viewRiepilogo;
-  v.innerHTML = (state.tab==="home"?kmBanner():"")+fn(); mkEnter(); try{ kmAfterRender(); }catch(e){ console.error(e); }
+  v.innerHTML = (state.tab==="home"?kmBanner()+meseCard():"")+fn(); mkEnter(); try{ kmAfterRender(); }catch(e){ console.error(e); }
   if(isSpese()) renderSpeseResults();
   if(state.tab==="home") wireAsk();
   if(aeId){ const el=document.getElementById(aeId); if(el && el!==document.activeElement && el.closest("#view")){ el.focus(); try{ if(selS!=null) el.setSelectionRange(selS,selS); }catch(_){} } }
@@ -1466,7 +1475,7 @@ function viewViaggi(){
   const km=sum(ty,tripKm), ke=sum(ty,tripKmEur), rb=sum(ty,t=>tripConti(t).rimb);
   html+='<div class="kpis trip-kpis"><div class="kpi"><div class="lbl">Viaggi '+vy+'</div><div class="val num">'+ty.length+'</div></div><div class="kpi"><div class="lbl">Km '+vy+'</div><div class="val num">'+esc(fmtN(km,0))+'</div><div class="kpi-sub">'+esc(eur(ke))+'</div></div><div class="kpi"><div class="lbl">Da rimborsare</div><div class="val num">'+esc(eur(rb))+'</div></div></div>';
   if(ty.length){ const ms=[...new Set(ty.map(t=>String(t.dal).slice(5,7)))].sort();
-    html+='<div class="vy-exp"><label for="vyMese" class="sr">Periodo</label><select id="vyMese"><option value="">Tutto il '+vy+'</option>'+ms.map(m=>'<option value="'+m+'"'+(state.vyMese===m?' selected':'')+'>'+esc(MESI_L[+m-1]+" "+vy)+'</option>').join("")+'</select><button class="btn primary" type="button" data-action="trip-pdf-per">Nota spese PDF</button></div>'; }
+    html+='<div class="vy-exp"><label for="vyMese" class="sr">Periodo</label><select id="vyMese"><option value="">Tutto il '+vy+'</option>'+ms.map(m=>'<option value="'+m+'"'+(state.vyMese===m?' selected':'')+'>'+esc(MESI_L[+m-1]+" "+vy+meseStatoTxt(vy+"-"+m))+'</option>').join("")+'</select><button class="btn primary" type="button" data-action="trip-pdf-per">Nota spese PDF</button></div>'; }
   const first=new Date(Y,M-1,1), days=new Date(Y,M,0).getDate(), lead=(first.getDay()+6)%7, today=todayStr();
   let cal='<div class="panel cal"><div class="cal-head"><button class="btn sm" type="button" data-action="vm" data-v="-1" aria-label="Mese precedente">‹</button><b>'+esc(MESI_L[M-1]+" "+Y)+'</b><button class="btn sm" type="button" data-action="vm" data-v="1" aria-label="Mese successivo">›</button></div><div class="cal-grid">'+["L","M","M","G","V","S","D"].map(d=>'<span class="cal-dow">'+d+'</span>').join("");
   for(let i=0;i<lead;i++) cal+='<span></span>';
@@ -1539,8 +1548,8 @@ async function exportNota(btn, trips, label){
   const pr=profilo(); trips=trips.slice().sort((x,y)=>String(x.dal).localeCompare(String(y.dal)));
   const multi=trips.length>1, t=trips[0];
   const seen=new Set(), sp=[], ex=[]; const per=[];
-  trips.forEach(tr=>{ const c=tripConti(tr); per.push({tr,c}); c.sp.forEach(s=>{ if(!seen.has(s.id)){ seen.add(s.id); sp.push(Object.assign({},s,{_trip:tr.nome})); } }); c.ex.forEach(s=>{ if(!seen.has("x"+s.id)){ seen.add("x"+s.id); ex.push(s); } }); });
-  sp.sort((x,y)=>String(x.data).localeCompare(String(y.data)));
+  trips.forEach(tr=>{ const c=tripConti(tr); per.push({tr,c}); c.sp.forEach(s=>{ if(!seen.has(s.id)){ seen.add(s.id); sp.push(Object.assign({},s,{_trip:tr.nome})); } }); const casa=norm(typeof kmBase==="function"?kmBase():""); c.ex.forEach(s=>{ if(casa&&s.citta&&norm(s.citta)===casa) return; if(!seen.has("x"+s.id)){ seen.add("x"+s.id); ex.push(Object.assign({},s,{_trip:tr.nome,_why:notaEsclusa(s,tr)})); } }); });
+  sp.sort((x,y)=>String(x.data).localeCompare(String(y.data))); ex.sort((x,y)=>(String(x.data)+(x.ora||"")).localeCompare(String(y.data)+(y.ora||"")));
   const tr=[]; trips.forEach(x=>(x.tratte||[]).filter(r=>+r.km>0).forEach(r=>tr.push(Object.assign({},r,{_t:x}))));
   const tot=sum(sp,s=>s.importo), kmE=sum(trips,tripKmEur), ant=sum(trips,x=>+x.anticipo||0), rimb=Math.round((tot+kmE-ant)*100)/100, kmTot=sum(trips,tripKm);
   if(!sp.length && !kmTot){ toast("Nessuna spesa né km nel periodo"); return; }
@@ -1569,16 +1578,20 @@ async function exportNota(btn, trips, label){
       y=doc.lastAutoTable.finalY+8; }
     sec("Spese documentate (a pie' di lista)");
     if(sp.length){
-      const head=multi?["N.","Data","Trasferta","Fornitore","Categoria","Pagamento","Importo"]:["N.","Data","Fornitore","Categoria","Luogo","Pagamento","Importo"];
-      doc.autoTable({ startY:y, head:[head], body:sp.map((s,i)=>multi?[String(i+1),fmtDate(s.data),T(s._trip||""),T(s.negozio||""),catLabel(s.categoria),PAGAMENTI[s.pagamento||""]||"",eur2(s.importo)]:[String(i+1),fmtDate(s.data),T(s.negozio||""),catLabel(s.categoria),T(placeLine(s)),PAGAMENTI[s.pagamento||""]||"",eur2(s.importo)]),
-        foot:[["","","","","","Totale",eur2(tot)]], styles:{font:"helvetica",fontSize:8.3,cellPadding:1.7,textColor:ink}, headStyles:{fillColor:ink,textColor:255}, footStyles:{fillColor:[244,246,250],textColor:ink,fontStyle:"bold"},
-        columnStyles:{0:{cellWidth:9},6:{halign:"right",fontStyle:"bold"}}, alternateRowStyles:{fillColor:[248,249,252]}, margin:{left:14,right:14} });
+      const head=multi?["N.","Data","Trasferta","Fornitore","Categoria","Luogo","Pagamento","Importo"]:["N.","Data","Fornitore","Categoria","Luogo","Pagamento","Importo"];
+      doc.autoTable({ startY:y, head:[head], body:sp.map((s,i)=>multi?[String(i+1),fmtDate(s.data),T(s._trip||""),T(s.negozio||""),catLabel(s.categoria),T(s.citta||placeLine(s)),PAGAMENTI[s.pagamento||""]||"",eur2(s.importo)]:[String(i+1),fmtDate(s.data),T(s.negozio||""),catLabel(s.categoria),T(placeLine(s)),PAGAMENTI[s.pagamento||""]||"",eur2(s.importo)]),
+        foot:[(multi?["",""]:[""]).concat(["","","","","Totale",eur2(tot)])], styles:{font:"helvetica",fontSize:multi?7.6:8.3,cellPadding:1.7,textColor:ink}, headStyles:{fillColor:ink,textColor:255}, footStyles:{fillColor:[244,246,250],textColor:ink,fontStyle:"bold"},
+        columnStyles:{0:{cellWidth:9},[multi?7:6]:{halign:"right",fontStyle:"bold"}}, alternateRowStyles:{fillColor:[248,249,252]}, margin:{left:14,right:14} });
       y=doc.lastAutoTable.finalY+4;
       const byC={}; sp.forEach(s=>{ const k=catLabel(s.categoria); byC[k]=(byC[k]||0)+(+s.importo||0); });
       doc.autoTable({ startY:y, head:[["Per categoria","Totale"]], body:Object.keys(byC).sort((a,b)=>byC[b]-byC[a]).map(k=>[k,eur2(byC[k])]), styles:{fontSize:8.5,textColor:ink,cellPadding:1.5}, headStyles:{fillColor:gold,textColor:0}, columnStyles:{1:{halign:"right"}}, margin:{left:14,right:W/2+10}, tableWidth:W/2-24 });
       y=doc.lastAutoTable.finalY+8;
     } else { doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(...mut); doc.text("Nessuna spesa da rimborsare nel periodo.",14,y+4); y+=12; }
-    if(ex.length){ doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor(...mut); doc.text(doc.splitTextToSize("Non incluse: "+ex.length+" spese per "+eur2(sum(ex,s=>s.importo))+" (pagate con carta aziendale o carburante, già compreso nel rimborso chilometrico), non soggette a rimborso.",W-28),14,y-3); y+=6; }
+    if(ex.length){ sec("Prove della trasferta (non a rimborso)");
+      doc.setFont("helvetica","italic"); doc.setFontSize(8.3); doc.setTextColor(...mut); const pt=doc.splitTextToSize("Ricevute che attestano la presenza nei luoghi della trasferta (carburante, compreso nella tariffa ACI, e spese pagate con carta aziendale). Sono allegate solo come prova: non entrano nel totale da rimborsare.",W-28); doc.text(pt,14,y+2); y+=pt.length*3.6+2;
+      doc.autoTable({ startY:y, head:[["P.","Data","Ora","Fornitore","Categoria","Luogo","Perché non a rimborso","Importo"]], body:ex.map((s,i)=>["P"+(i+1),fmtDate(s.data),s.ora||"",T(s.negozio||""),catLabel(s.categoria),T(s.citta||placeLine(s)),T(s._why),eur2(s.importo)]),
+        styles:{fontSize:7.6,cellPadding:1.5,textColor:mut}, headStyles:{fillColor:[120,130,145],textColor:255}, columnStyles:{0:{cellWidth:9},7:{halign:"right"}}, margin:{left:14,right:14} });
+      y=doc.lastAutoTable.finalY+8; }
     sec("Rimborso chilometrico");
     if(tr.length){
       const vs=[...new Map(trips.filter(x=>tripKm(x)>0).map(x=>[(x.veicoloId||"-")+"|"+(+x.tariffa||0), x])).values()];
@@ -1589,7 +1602,7 @@ async function exportNota(btn, trips, label){
       doc.autoTable({ startY:y, head:[["Data","Da","A","Km","A/R","Km totali","€/km","Importo"]], body:tr.map(r=>[r.data?fmtDate(r.data):"",T(r.da),T(r.a),fmtN(+r.km,0),r.ar?"Si":"No",fmtN(trattaKm(r),0),tarTxt(r._t.tariffa),eur2(trattaKm(r)*(+r._t.tariffa||0))]),
         foot:[["","","","","Totale",fmtN(kmTot,0),"",eur2(kmE)]], styles:{fontSize:8.3,cellPadding:1.7,textColor:ink}, headStyles:{fillColor:ink,textColor:255}, footStyles:{fillColor:[244,246,250],textColor:ink,fontStyle:"bold"}, columnStyles:{3:{halign:"right"},5:{halign:"right"},6:{halign:"right"},7:{halign:"right",fontStyle:"bold"}}, margin:{left:14,right:14} });
       y=doc.lastAutoTable.finalY+5;
-      doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor(...mut); doc.text(doc.splitTextToSize("Prospetto chilometrico autocertificato: percorsi effettuati con il veicolo indicato per le trasferte in oggetto. Il rimborso a tariffa ACI comprende carburante, usura e manutenzione: non si allegano ricevute di carburante.",W-28),14,y); y+=12;
+      doc.setFont("helvetica","italic"); doc.setFontSize(8.5); doc.setTextColor(...mut); doc.text(doc.splitTextToSize("Prospetto chilometrico autocertificato: percorsi effettuati con il veicolo indicato per le trasferte in oggetto. Il rimborso a tariffa ACI comprende carburante, usura e manutenzione"+(ex.some(s=>s.categoria==="carburante")?": le ricevute di carburante allegate valgono solo come prova del percorso.":": non si allegano ricevute di carburante."),W-28),14,y); y+=12;
     } else { doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(...mut); doc.text("Nessun rimborso chilometrico.",14,y+4); y+=12; }
     sec("Riepilogo");
     const rows=[["Spese documentate",eur2(tot)],["Rimborso chilometrico",eur2(kmE)]]; if(ant) rows.push(["meno anticipi ricevuti","- "+eur2(ant)]);
@@ -1597,24 +1610,25 @@ async function exportNota(btn, trips, label){
     y=doc.lastAutoTable.finalY+8;
     if(y>232){ doc.addPage(); y=20; }
     doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...mut);
-    const nf=sp.filter(s=>s.fotoId).length;
-    doc.text(doc.splitTextToSize("Il sottoscritto dichiara di aver sostenuto le spese sopra elencate per conto della società nell'esercizio delle funzioni di amministratore, durante "+(multi?"le trasferte indicate":"la trasferta indicata")+". Si allegano in copia "+nf+" giustificativi.",W-28),14,y); y+=16;
+    const nf=sp.filter(s=>s.fotoId).length, nx=ex.filter(s=>s.fotoId).length;
+    doc.text(doc.splitTextToSize("Il sottoscritto dichiara di aver sostenuto le spese sopra elencate per conto della società nell'esercizio delle funzioni di amministratore, durante "+(multi?"le trasferte indicate":"la trasferta indicata")+". Si allegano in copia "+nf+" giustificativi"+(nx?" e "+nx+" ricevute a prova della trasferta (non a rimborso)":"")+".",W-28),14,y); y+=16;
     doc.setTextColor(...ink); doc.setFontSize(9);
     doc.text("Luogo e data ______________________",14,y); y+=14;
     doc.text("L'amministratore",14,y); doc.text("Per la società (visto)",W/2+6,y); y+=10;
     doc.setDrawColor(...mut); doc.setLineWidth(.2); doc.line(14,y,W/2-10,y); doc.line(W/2+6,y,W-14,y);
-    const ph=sp.map((s,i)=>({s,i})).filter(o=>o.s.fotoId);
+    const ph=sp.map((s,i)=>({s,i,n:"N. "+(i+1)})).concat(ex.map((s,i)=>({s,i,n:"P"+(i+1),prova:1}))).filter(o=>o.s.fotoId);
     for(let k=0;k<ph.length;k++){ const o=ph[k]; btn.textContent="Foto "+(k+1)+"/"+ph.length+"…";
-      const slot=k%4; if(slot===0){ doc.addPage(); doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(...ink); doc.text("Allegati - giustificativi di spesa",14,10); }
+      const slot=k%4; if(slot===0){ doc.addPage(); doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(...ink); doc.text("Allegati - giustificativi di spesa e prove della trasferta",14,10); }
       const col=slot%2, rowY=slot<2?16:152;
       try{ const im=await imgToJpegDataUrl(assetUrl(o.s.fotoId),1100); const boxW=88, boxH=118, sc=Math.min(boxW/im.w,boxH/im.h), w=im.w*sc, h=im.h*sc, x=14+col*(boxW+6);
-        doc.setFontSize(9); doc.setFont("helvetica","bold"); doc.setTextColor(...ink); doc.text(("N. "+(o.i+1)+"  "+T(o.s.negozio||catLabel(o.s.categoria))).slice(0,40),x,rowY+4);
-        doc.setFont("helvetica","normal"); doc.setTextColor(...mut); doc.text((fmtDate(o.s.data)+" · "+eur2(o.s.importo)).slice(0,60),x,rowY+9);
+        doc.setFontSize(9); doc.setFont("helvetica","bold"); doc.setTextColor(...ink); doc.text((o.n+"  "+T(o.s.negozio||catLabel(o.s.categoria))).slice(0,40),x,rowY+4);
+        doc.setFont("helvetica","normal"); doc.setTextColor(...mut); doc.text((fmtDate(o.s.data)+(o.s.citta?" · "+T(o.s.citta):"")+" · "+eur2(o.s.importo)+(o.prova?" · prova, non a rimborso":"")).slice(0,70),x,rowY+9);
         doc.addImage(im.data,"JPEG",x+(boxW-w)/2,rowY+12,w,h);
       }catch(_){ doc.setFontSize(8); doc.text("Foto non disponibile",14+col*94,rowY+20); } }
     const pages=doc.getNumberOfPages(), nm=multi?(label||"periodo"):(t.nome||"trasferta");
     for(let p=1;p<=pages;p++){ doc.setPage(p); doc.setFontSize(7.5); doc.setTextColor(140,150,165); doc.text(T(pr.ragione)+" · Nota spese "+T(nm)+" · pagina "+p+" di "+pages,14,290); }
     await saveFile("NotaSpese_"+String(nm).replace(/[^\w-]+/g,"_")+(multi?"":"_"+t.dal)+".pdf", doc.output("blob"));
+    return true;
   }catch(e){ console.error(e); toast("Non riesco a preparare il PDF"); }
   finally{ btn.disabled=false; btn.textContent=old; }
 }
@@ -1625,7 +1639,7 @@ function tripAction(a,b){
   if(a==="trip-prof"){ openProfilo(); return true; }
   if(a==="sc-more"){ state.scMax=(state.scMax||60)+60; render(); return true; }
   if(a==="vy"){ state.vy=b.dataset.v; state.vyMese=""; const ty=state.viaggi.filter(x=>String(x.dal).slice(0,4)===b.dataset.v).sort((x,y)=>String(y.dal).localeCompare(String(x.dal))); state.vm=ty.length?String(ty[0].dal).slice(0,7):(b.dataset.v===String(new Date().getFullYear())?curMonth():b.dataset.v+"-12"); render(); return true; }
-  if(a==="trip-pdf-per"){ const vy=String(state.vy||new Date().getFullYear()), m=(document.getElementById("vyMese")||{}).value||""; state.vyMese=m; const ts=state.viaggi.filter(x=>String(x.dal).slice(0,4)===vy&&(!m||String(x.dal).slice(5,7)===m)); if(!ts.length){ toast("Nessun viaggio nel periodo"); return true; } exportNota(b,ts,m?MESI_L[+m-1]+" "+vy:"Anno "+vy); return true; }
+  if(a==="trip-pdf-per"){ const vy=String(state.vy||new Date().getFullYear()), m=(document.getElementById("vyMese")||{}).value||""; state.vyMese=m; const ts=state.viaggi.filter(x=>String(x.dal).slice(0,4)===vy&&(!m||String(x.dal).slice(5,7)===m)); if(!ts.length){ toast("Nessun viaggio nel periodo"); return true; } exportNota(b,ts,m?MESI_L[+m-1]+" "+vy:"Anno "+vy).then(ok=>{ if(ok&&m) meseSegna(vy+"-"+m,{pdf:todayStr(),totale:meseConti(vy+"-"+m).rimb}); }); return true; }
   if(a==="vm"){ const [y,m]=(state.vm||curMonth()).split("-").map(Number); const dt=new Date(y,m-1+(+b.dataset.v),1); state.vm=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"); state.vy=String(dt.getFullYear()); render(); return true; }
   if(a==="trip-del"){ armDelete(b, async ()=>{ await db.collection("viaggi").doc(b.dataset.id).delete(); b.closest("dialog").close(); toast("Viaggio eliminato"); }); return true; }
   if(!t) return false;
@@ -2001,6 +2015,43 @@ async function kmXlsx(btn,y){
     await saveFile("RimborsiKm_"+y+".xlsx", new Blob([X.write(wb,{type:"array",bookType:"xlsx"})]));
   }catch(e){ console.error(e); toast("Non riesco a preparare il file Excel"); }
   finally{ btn.disabled=false; btn.textContent=old; }
+}
+
+/* ---------- NOTA SPESE DI FINE MESE (2026-12-20) ----------
+   Dal 25 del mese fino al 24 del mese dopo la Home propone la nota spese del mese: un tocco e il PDF è pronto
+   (spese, km, scontrini e ricevute a prova della trasferta). Stato salvato in profilo/noteMese {mesi:{"AAAA-MM":{pdf,totale,rimborsata}}}. */
+function meseCfg(){ return (state.profilo.find(x=>x.id==="noteMese")||{}).mesi||{}; }
+function meseSegna(ym,patch){ const mesi=Object.assign({},meseCfg()); mesi[ym]=Object.assign({},mesi[ym]||{},patch);
+  return db.collection("profilo").doc("noteMese").set({mesi}).catch(()=>toast("Non riesco a salvare, riprova")); }
+function meseStatoTxt(ym){ const m=meseCfg()[ym]; return !m?"":m.rimborsata?" · rimborsata ✓":m.pdf?" · PDF fatto":""; }
+function meseLabel(ym){ const [y,m]=ym.split("-").map(Number); return MESI_L[m-1]+" "+y; }
+function meseTarget(){ const t=todayStr(), d=+t.slice(8,10); if(d>=25) return t.slice(0,7); const dt=new Date(+t.slice(0,4),+t.slice(5,7)-2,1); return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"); }
+function meseConti(ym){
+  const trips=state.viaggi.filter(x=>String(x.dal).slice(0,7)===ym).sort((a,b)=>String(a.dal).localeCompare(String(b.dal)));
+  const seen=new Set(); let nSp=0, noFoto=0, prove=0; trips.forEach(t=>{ const c=tripConti(t); c.sp.forEach(s=>{ if(seen.has(s.id)) return; seen.add(s.id); nSp++; if(!s.fotoId) noFoto++; }); const casa=norm(kmBase()); prove+=c.ex.filter(s=>!(casa&&s.citta&&norm(s.citta)===casa)).length; });
+  const last=ym+"-"+String(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()).padStart(2,"0");
+  let prop=[]; try{ if(kmBase()) prop=kmProposte(ym+"-01",last<todayStr()?last:todayStr()); }catch(_){}
+  return {trips, nSp, noFoto, prove, prop, rimb:Math.round(sum(trips,t=>tripConti(t).rimb)*100)/100, km:sum(trips,tripKm)};
+}
+function meseCard(){
+  const ym=meseTarget(), st=meseCfg()[ym]||{}; if(st.rimborsata) return "";
+  const c=meseConti(ym); if(!c.trips.length && !c.prop.length) return "";
+  const pr=profilo(), warn=[];
+  if(c.prop.length) warn.push('<button type="button" class="ms-w" data-action="ms-prop" data-ym="'+ym+'">'+c.prop.length+(c.prop.length===1?' viaggio da confermare':' viaggi da confermare')+' ›</button>');
+  if(c.noFoto) warn.push('<span class="ms-w">'+c.noFoto+(c.noFoto===1?' spesa senza scontrino':' spese senza scontrino')+'</span>');
+  if(!pr.ragione||!pr.amministratore) warn.push('<button type="button" class="ms-w" data-action="trip-prof">Mancano i dati società ›</button>');
+  const sub=c.trips.length?c.trips.length+(c.trips.length===1?' viaggio':' viaggi')+' · '+c.nSp+' spese'+(c.km?' · '+fmtN(c.km,0)+' km':'')+(c.prove?' · '+c.prove+' prove':''):'Nessun viaggio inserito';
+  const acts=!c.trips.length?'':st.pdf?'<button class="btn sm" type="button" data-action="ms-pdf" data-ym="'+ym+'">Rifai PDF</button><button class="btn sm primary" type="button" data-action="ms-ok" data-ym="'+ym+'">Rimborsata ✓</button>':'<button class="btn sm primary" type="button" data-action="ms-pdf" data-ym="'+ym+'">Prepara PDF</button>';
+  return '<div class="ms-card"><div class="ms-top"><div><b>Nota spese '+esc(meseLabel(ym))+'</b><span>'+esc(sub)+(st.pdf?' · PDF del '+esc(fmtDate(st.pdf)):'')+'</span></div><div class="ms-tot"><small>da rimborsare</small><b class="num">'+esc(eur(c.rimb))+'</b></div></div>'+
+    (warn.length?'<div class="ms-warn">'+warn.join("")+'</div>':'')+(acts?'<div class="ms-acts">'+acts+'</div>':'')+'</div>';
+}
+function meseAction(a,b){
+  if(!/^ms-/.test(a)) return false; const ym=b.dataset.ym;
+  if(a==="ms-pdf"){ const c=meseConti(ym); if(!c.trips.length){ toast("Nessun viaggio nel mese"); return true; }
+    exportNota(b,c.trips,meseLabel(ym)).then(ok=>{ if(ok) meseSegna(ym,{pdf:todayStr(),totale:c.rimb}); }); return true; }
+  if(a==="ms-ok"){ meseSegna(ym,{rimborsata:todayStr()}).then(()=>toast("Nota spese "+meseLabel(ym)+" rimborsata")); return true; }
+  if(a==="ms-prop"){ const c=meseConti(ym); if(c.prop[0]) openTrip(null,null,kmProposalTrip(c.prop[0])); return true; }
+  return false;
 }
 
 /* ---------- SCADENZE ---------- */
@@ -3091,6 +3142,7 @@ document.addEventListener("click", e=>{
   if(a==="garage-open"){ state.garageV=b.dataset.id; if(state.tab!=="garage") setTab("garage"); else render(); window.scrollTo({top:0,behavior:"smooth"}); return; }
   if(a==="garage-back"){ state.garageV=""; render(); return; }
   if(a==="sub"){ state.kmOn=false; setTab(b.dataset.t, b.dataset.v); return; }
+  if(meseAction(a,b)) return;
   if(kmAction(a,b)) return;
   if(tripAction(a,b)) return;
   if(quickAction(a,b)) return;
