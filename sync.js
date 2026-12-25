@@ -119,13 +119,35 @@ async function pull(){
   if(cols.has("_blobs") && !cols.size) L()._emit("spese");
   return n;
 }
+/* Supabase gratuito va in pausa dopo circa 7 giorni senza richieste al database: una lettura leggera ogni 4 ore di uso,
+   con la sola chiave pubblica, così vale anche se la sessione è scaduta o manca la frase segreta */
+const PING_MS=4*3600e3; let pinging=false;
+async function keepAlive(){
+  const c=cfg; if(!c||!c.url||!c.anon||pinging||!navigator.onLine) return false;
+  const age=Date.now()-(c.lastPing||0); if(age>=0&&age<PING_MS) return false;
+  pinging=true;
+  try{
+    const r=await fetch(c.url.replace(/\/$/,"")+"/rest/v1/kairos_inbox?select=id&limit=1",{headers:{apikey:c.anon},cache:"no-store"});
+    // 42501 = lettura negata dal database stesso: la richiesta ci è comunque arrivata
+    const j=r.ok?null:await r.json().catch(()=>null);
+    if(!r.ok && !(j&&j.code==="42501")) return false;
+    if(cfg===c){ c.lastPing=Date.now(); save(); }
+    return true;
+  }catch(_){ return false; }
+  finally{ pinging=false; }
+}
+function syncErr(e){ const m=String(e&&e.message||e||"");
+  if(e&&e.status===540 || /failed to fetch|load failed|networkerror|network request/i.test(m)) return "Supabase non risponde. Se internet funziona, il progetto può essere in pausa: apri supabase.com/dashboard, scegli il progetto e premi «Resume project».";
+  return m;
+}
 async function syncNow(){
   if(!cfg||!cfg.session) return;
+  keepAlive();
   if(!key) await loadKey(); if(!key){ setStatus("bloccata","Inserisci di nuovo la frase segreta"); return; }
   if(busy) return; if(!navigator.onLine){ setStatus("offline"); return; }
   busy=true; setStatus("in corso");
   try{ const a=await pull(); const b=await push(); cfg.lastSync=new Date().toISOString(); save(); setStatus("ok"); return {ricevuti:a, inviati:b}; }
-  catch(e){ setStatus("errore", e&&e.message||String(e)); throw e; }
+  catch(e){ const m=syncErr(e); setStatus("errore",m); throw new Error(m); }
   finally{ busy=false; }
 }
 let deb=null;
